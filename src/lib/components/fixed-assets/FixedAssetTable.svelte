@@ -80,6 +80,9 @@
 								<div class="font-medium">{asset.name}</div>
 								<div class="text-xs text-muted-foreground">
 									{categoryLabels[asset.category]}
+									{#if asset.businessStartDate}
+										・{asset.businessStartDate} から事業用
+									{/if}
 								</div>
 							</div>
 						</div>

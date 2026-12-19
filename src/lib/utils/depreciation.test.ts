@@ -11,7 +11,13 @@ import {
 	isBulkDepreciationAsset,
 	isDepreciableAsset,
 	STRAIGHT_LINE_RATES,
-	DECLINING_BALANCE_RATES
+	DECLINING_BALANCE_RATES,
+	OLD_STRAIGHT_LINE_RATES,
+	isConvertedAsset,
+	calculateNonBusinessYears,
+	calculateNonBusinessDepreciation,
+	getOpeningBookValue,
+	calculateAccumulatedDepreciation
 } from './depreciation';
 import type { FixedAsset } from '$lib/types/blue-return-types';
 
@@ -251,9 +257,15 @@ describe('depreciation', () => {
 	});
 
 	describe('少額資産判定', () => {
-		it('isSmallScaleAsset: 30万円未満かどうか', () => {
-			expect(isSmallScaleAsset(299999)).toBe(true);
-			expect(isSmallScaleAsset(300000)).toBe(false);
+		it('isSmallScaleAsset: 令和8年3月までの取得は30万円未満かどうか', () => {
+			expect(isSmallScaleAsset(299999, '2026-03-31')).toBe(true);
+			expect(isSmallScaleAsset(300000, '2026-03-31')).toBe(false);
+		});
+
+		it('isSmallScaleAsset: 令和8年4月以後の取得は40万円未満かどうか', () => {
+			expect(isSmallScaleAsset(399999, '2026-04-01')).toBe(true);
+			expect(isSmallScaleAsset(400000, '2026-04-01')).toBe(false);
+			expect(isSmallScaleAsset(300000)).toBe(true);
 		});
 
 		it('isBulkDepreciationAsset: 10万円以上20万円未満かどうか', () => {
@@ -267,5 +279,118 @@ describe('depreciation', () => {
 			expect(isDepreciableAsset(100000)).toBe(true);
 			expect(isDepreciableAsset(99999)).toBe(false);
 		});
+	});
+});
+
+describe('私用から事業用に転用した資産', () => {
+	// 私用で買った普通車（耐用年数6年）を、あとから事業でも使い始めた例
+	const car: FixedAsset = {
+		id: 'car',
+		name: '乗用車',
+		category: 'vehicle',
+		acquisitionDate: '2023-10-01',
+		businessStartDate: '2026-05-01',
+		acquisitionCost: 3000000,
+		usefulLife: 6,
+		depreciationMethod: 'straight-line',
+		depreciationRate: 0.167,
+		businessRatio: 10,
+		status: 'active',
+		createdAt: '',
+		updatedAt: ''
+	};
+
+	it('旧定額法の償却率表（国税庁）の値', () => {
+		expect(OLD_STRAIGHT_LINE_RATES[9]).toBe(0.111);
+		expect(OLD_STRAIGHT_LINE_RATES[33]).toBe(0.031);
+		expect(OLD_STRAIGHT_LINE_RATES[19]).toBe(0.052);
+		expect(OLD_STRAIGHT_LINE_RATES[50]).toBe(0.02);
+	});
+
+	it('事業で使い始めた日が取得日より後なら転用した資産', () => {
+		expect(isConvertedAsset(car)).toBe(true);
+		expect(isConvertedAsset({ ...car, businessStartDate: undefined })).toBe(false);
+		expect(isConvertedAsset({ ...car, businessStartDate: car.acquisitionDate })).toBe(false);
+	});
+
+	it('私用期間の端数は6か月以上を1年、6か月未満を切り捨て', () => {
+		// 2年7か月 → 3年
+		expect(calculateNonBusinessYears('2023-10-01', '2026-05-01')).toBe(3);
+		// 2年6か月（日の端数は切り捨て）→ 3年
+		expect(calculateNonBusinessYears('2023-10-20', '2026-05-15')).toBe(3);
+		// 2年5か月 → 2年
+		expect(calculateNonBusinessYears('2023-10-20', '2026-04-15')).toBe(2);
+		// 5か月 → 0年
+		expect(calculateNonBusinessYears('2026-01-01', '2026-06-01')).toBe(0);
+	});
+
+	it('私用期間の償却額 = 取得価額 × 0.9 × 旧定額法の償却率（耐用年数×1.5年）× 年数', () => {
+		// 6年 × 1.5 = 9年 → 0.111、3年分
+		expect(calculateNonBusinessDepreciation(car)).toBe(899100);
+		expect(getOpeningBookValue(car)).toBe(2100900);
+	});
+
+	it('私用期間の償却額は取得価額の90%が上限', () => {
+		const old = { ...car, acquisitionDate: '2010-01-01' };
+		expect(calculateNonBusinessDepreciation(old)).toBe(2700000);
+		expect(getOpeningBookValue(old)).toBe(300000);
+	});
+
+	it('転用した年は、事業で使い始めた月から償却する', () => {
+		const row = generateDepreciationRow(car, 2026);
+		expect(row.depreciationMonths).toBe(8);
+		// 取得価額 × 定額法の償却率 0.167 × 8/12
+		expect(row.currentYearDepreciation).toBe(334000);
+		expect(row.businessDepreciation).toBe(33400);
+		expect(row.bookValue).toBe(2100900 - 334000);
+		expect(row.conversionBookValue).toBe(2100900);
+		expect(row.businessStartDate).toBe('2026-05-01');
+	});
+
+	it('翌年以降は12か月分を償却し、最後は1円を残す', () => {
+		expect(generateDepreciationRow(car, 2027).currentYearDepreciation).toBe(501000);
+		expect(generateDepreciationRow(car, 2027).bookValue).toBe(1265900);
+		const last = generateDepreciationRow(car, 2030);
+		expect(last.currentYearDepreciation).toBe(263899);
+		expect(last.bookValue).toBe(1);
+		expect(generateDepreciationRow(car, 2031).currentYearDepreciation).toBe(0);
+		expect(calculateAccumulatedDepreciation(car, 2031)).toBe(2999999);
+	});
+
+	it('事業で使い始める前の年度の決算書には載せない', () => {
+		expect(generatePage3Depreciation([car], 2025).assets).toHaveLength(0);
+		expect(generatePage3Depreciation([car], 2026).assets).toHaveLength(1);
+	});
+
+	it('転用した資産の入力チェック', () => {
+		expect(validateFixedAsset(car)).toEqual([]);
+		expect(validateFixedAsset({ ...car, businessStartDate: '2023-09-01' })).toContain(
+			'事業で使い始めた日は取得日より後の日付にしてください'
+		);
+		expect(validateFixedAsset({ ...car, usefulLife: 34 })).toContain(
+			'私用から転用した資産は、耐用年数33年までに対応しています'
+		);
+	});
+});
+
+describe('通常の資産の最終年度', () => {
+	it('定額法の最終年度は1円を残す', () => {
+		const pc: FixedAsset = {
+			id: 'pc',
+			name: 'PC',
+			category: 'equipment',
+			acquisitionDate: '2022-01-01',
+			acquisitionCost: 250000,
+			usefulLife: 4,
+			depreciationMethod: 'straight-line',
+			depreciationRate: 0.25,
+			businessRatio: 100,
+			status: 'active',
+			createdAt: '',
+			updatedAt: ''
+		};
+		const last = generateDepreciationRow(pc, 2025);
+		expect(last.currentYearDepreciation).toBe(62499);
+		expect(last.bookValue).toBe(1);
 	});
 });

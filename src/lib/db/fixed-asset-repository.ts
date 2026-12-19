@@ -1,6 +1,17 @@
 import type { FixedAsset } from '$lib/types/blue-return-types';
 import { userCol } from './database';
-import { doc, getDoc, getDocs, setDoc, updateDoc, deleteDoc, query, where, orderBy } from 'firebase/firestore';
+import {
+	doc,
+	getDoc,
+	getDocs,
+	setDoc,
+	updateDoc,
+	deleteDoc,
+	deleteField,
+	query,
+	where,
+	orderBy
+} from 'firebase/firestore';
 
 export async function getAllFixedAssets(): Promise<FixedAsset[]> {
 	const q = query(userCol('fixed_assets'), orderBy('acquisitionDate', 'desc'));
@@ -32,10 +43,13 @@ export async function updateFixedAsset(
 	id: string,
 	updates: Partial<Omit<FixedAsset, 'id' | 'createdAt'>>
 ): Promise<void> {
-	await updateDoc(doc(userCol('fixed_assets'), id), {
-		...updates,
-		updatedAt: new Date().toISOString()
-	});
+	const data: Record<string, unknown> = { ...updates, updatedAt: new Date().toISOString() };
+	// 「私用から転用」をやめたときは、事業で使い始めた日を消す
+	// （undefined は無視される設定なので、明示的に削除する）
+	if ('businessStartDate' in updates && !updates.businessStartDate) {
+		data.businessStartDate = deleteField();
+	}
+	await updateDoc(doc(userCol('fixed_assets'), id), data);
 }
 
 export async function deleteFixedAsset(id: string): Promise<void> {
