@@ -3,6 +3,7 @@
 	import {
 		BookOpen,
 		FileText,
+		House,
 		Receipt,
 		Paperclip,
 		FolderCog,
@@ -30,6 +31,12 @@
 			label: 'はじめに',
 			icon: BookOpen,
 			description: 'e-shiwakeの概要と基本的な使い方'
+		},
+		{
+			href: `${base}/help/home`,
+			label: 'ホームと本業の給与',
+			icon: House,
+			description: 'ダッシュボードの見方と給与明細の入力'
 		},
 		{
 			href: `${base}/help/journal`,

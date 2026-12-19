@@ -16,7 +16,9 @@ import {
 	Users,
 	Settings,
 	List,
-	Database
+	Database,
+	House,
+	Wallet
 } from '@lucide/svelte';
 import type { Component } from 'svelte';
 
@@ -27,6 +29,7 @@ export interface NavItem {
 }
 
 export interface NavGroup {
+	/** 空にすると見出しを出さない */
 	label: string;
 	icon: Component;
 	items: NavItem[];
@@ -34,10 +37,20 @@ export interface NavGroup {
 
 export const navGroups: NavGroup[] = [
 	{
+		label: '',
+		icon: House,
+		items: [{ label: 'ホーム', href: '/', icon: House }]
+	},
+	{
+		label: '収入',
+		icon: Wallet,
+		items: [{ label: '本業の給与', href: '/salary', icon: Wallet }]
+	},
+	{
 		label: '帳簿',
 		icon: BookOpen,
 		items: [
-			{ label: '仕訳帳', href: '/', icon: BookText },
+			{ label: '仕訳帳', href: '/journal', icon: BookText },
 			{ label: '総勘定元帳', href: '/ledger', icon: BookOpen },
 			{ label: '試算表', href: '/trial-balance', icon: Scale }
 		]

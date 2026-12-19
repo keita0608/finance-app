@@ -23,6 +23,8 @@ const config = {
 			entries: [
 				// メインページ
 				'/',
+				'/journal',
+				'/salary',
 				// 帳簿
 				'/ledger',
 				'/trial-balance',
@@ -44,6 +46,7 @@ const config = {
 				// ヘルプ
 				'/help',
 				'/help/getting-started',
+				'/help/home',
 				'/help/journal',
 				'/help/ledger',
 				'/help/trial-balance',
@@ -63,6 +66,7 @@ const config = {
 				// LLM用テキストエンドポイント
 				'/llms.txt',
 				'/help/getting-started/llms.txt',
+				'/help/home/llms.txt',
 				'/help/journal/llms.txt',
 				'/help/ledger/llms.txt',
 				'/help/trial-balance/llms.txt',

@@ -198,7 +198,9 @@ IndexedDB に Blob として保存。定期的なエクスポートを推奨。
 ## ページ構成
 
 ```
-/                           仕訳帳（ホーム）
+/                           ホーム（ダッシュボード）
+├── /salary                 本業の給与（給与明細の入力・グラフ）
+├── /journal                仕訳帳
 ├── /ledger                 総勘定元帳
 ├── /trial-balance          試算表
 ├── /profit-loss            損益計算書
@@ -257,7 +259,9 @@ src/
 │   └── webmcp/         # WebMCP ツール定義（データ操作型 + UI操作型）
 ├── routes/
 │   ├── +layout.svelte        # サイドバーレイアウト
-│   ├── +page.svelte          # 仕訳帳（ホーム）
+│   ├── +page.svelte          # ホーム（ダッシュボード）
+│   ├── journal/              # 仕訳帳
+│   ├── salary/               # 本業の給与
 │   ├── ledger/               # 総勘定元帳
 │   ├── trial-balance/        # 試算表
 │   ├── profit-loss/          # 損益計算書

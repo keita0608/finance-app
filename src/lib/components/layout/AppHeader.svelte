@@ -2,11 +2,14 @@
 	import * as Sidebar from '$lib/components/ui/sidebar/index.js';
 	import { Separator } from '$lib/components/ui/separator/index.js';
 	import { page } from '$app/state';
+	import { base } from '$app/paths';
 	import ThemeToggle from '$lib/components/ThemeToggle.svelte';
 
 	// ページタイトルのマッピング
 	const pageTitles: Record<string, string> = {
-		'/': '仕訳帳',
+		'/': 'ホーム',
+		'/journal': '仕訳帳',
+		'/salary': '本業の給与',
 		'/accounts': '勘定科目',
 		'/settings': '設定',
 		'/data': 'データ管理'
@@ -18,7 +21,9 @@
 		return '電子仕訳サイト';
 	}
 
-	const currentTitle = $derived(getTitle(page.url.pathname));
+	const currentTitle = $derived(
+		getTitle(page.url.pathname.replace(base, '').replace(/(.)\/$/, '$1') || '/')
+	);
 </script>
 
 <header
