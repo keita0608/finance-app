@@ -1,4 +1,5 @@
 import type { JournalEntry, JournalLine } from '$lib/types';
+import { localDateString } from './date';
 
 /**
  * 既存仕訳をコピーして新規作成用のデータを生成する
@@ -19,7 +20,7 @@ import type { JournalEntry, JournalLine } from '$lib/types';
 export function copyJournalForNew(
 	original: JournalEntry
 ): Omit<JournalEntry, 'id' | 'createdAt' | 'updatedAt'> {
-	const today = new Date().toISOString().split('T')[0];
+	const today = localDateString();
 
 	return {
 		date: today,

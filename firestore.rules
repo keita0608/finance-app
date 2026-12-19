@@ -1,0 +1,16 @@
+rules_version = '2';
+
+// 電子仕訳サイト: データはすべて users/{uid}/... 配下にある。
+// 本人（ログイン中のユーザー自身）のデータだけ読み書きでき、それ以外はすべて拒否する。
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /users/{userId}/{document=**} {
+      allow read, write: if request.auth != null && request.auth.uid == userId;
+    }
+
+    // 上記以外のパスはすべて拒否
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

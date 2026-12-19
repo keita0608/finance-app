@@ -1,5 +1,6 @@
 import type { Invoice, InvoiceInput, InvoiceItem } from '$lib/types/invoice';
 import { getNextMonthEndDate } from './invoice';
+import { localDateString } from './date';
 
 /**
  * 既存請求書をコピーして新規作成用のデータを生成する
@@ -25,7 +26,7 @@ import { getNextMonthEndDate } from './invoice';
  * // newInvoice.invoiceNumber は空, issueDate は今日, dueDate は翌月末
  */
 export function copyInvoiceForNew(original: Invoice): InvoiceInput {
-	const today = new Date().toISOString().split('T')[0];
+	const today = localDateString();
 
 	return {
 		invoiceNumber: '',

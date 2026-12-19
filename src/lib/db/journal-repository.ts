@@ -16,6 +16,8 @@ import {
 } from 'firebase/firestore';
 import { ref, deleteObject, listAll } from 'firebase/storage';
 import { saveVendor } from './vendor-repository';
+import { deleteDocsInBatches } from './batch';
+import { localDateString } from '$lib/utils/date';
 
 export async function getJournalsByYear(year: number): Promise<JournalEntry[]> {
 	const startDate = `${year}-01-01`;
@@ -153,19 +155,6 @@ export async function deleteYearData(
 }> {
 	const uid = getUid();
 	const journals = await getJournalsByYear(year);
-	let attachmentCount = 0;
-
-	for (const journal of journals) {
-		for (const att of journal.attachments) {
-			if (att.storageType === 'firebase') {
-				try {
-					await deleteObject(ref(storage, `users/${uid}/attachments/${att.id}`));
-				} catch {}
-			}
-			attachmentCount++;
-		}
-		await deleteDoc(doc(userCol('journals'), journal.id));
-	}
 
 	const startDate = `${year}-01-01`;
 	const endDate = `${year}-12-31`;
@@ -175,7 +164,31 @@ export async function deleteYearData(
 		where('issueDate', '<=', endDate)
 	);
 	const invSnap = await getDocs(invQ);
-	for (const d of invSnap.docs) await deleteDoc(d.ref);
+
+	// 先に帳簿データ（仕訳・請求書）をバッチで削除し、その後で証憑ファイルを消す。
+	// 途中で失敗しても「仕訳は残っているのに証憑だけ無い」状態にならないようにするため。
+	await deleteDocsInBatches(
+		'journals',
+		journals.map((j) => j.id)
+	);
+	await deleteDocsInBatches(
+		'invoices',
+		invSnap.docs.map((d) => d.id)
+	);
+
+	let attachmentCount = 0;
+	for (const journal of journals) {
+		for (const att of journal.attachments) {
+			if (att.storageType === 'firebase') {
+				try {
+					await deleteObject(ref(storage, `users/${uid}/attachments/${att.id}`));
+				} catch {
+					// 既に存在しないファイルは無視
+				}
+			}
+			attachmentCount++;
+		}
+	}
 
 	return {
 		journalCount: journals.length,
@@ -188,7 +201,7 @@ export async function deleteYearData(
 
 export function createEmptyJournal(): Omit<JournalEntry, 'id' | 'createdAt' | 'updatedAt'> {
 	return {
-		date: new Date().toISOString().slice(0, 10),
+		date: localDateString(),
 		lines: [
 			{ id: crypto.randomUUID(), type: 'debit', accountCode: '', amount: 0 },
 			{ id: crypto.randomUUID(), type: 'credit', accountCode: '', amount: 0 }

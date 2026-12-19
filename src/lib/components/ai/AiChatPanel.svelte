@@ -17,6 +17,7 @@
 	import type { Account, AiSettings, JournalEntry } from '$lib/types';
 	import { TaxCategoryLabels, type TaxCategory } from '$lib/types';
 	import { toast } from 'svelte-sonner';
+	import { localDateString } from '$lib/utils/date';
 
 	interface Props {
 		accounts: Account[];
@@ -126,7 +127,7 @@
 
 		abortController = new AbortController();
 		try {
-			const today = new Date().toISOString().substring(0, 10);
+			const today = localDateString();
 			const systemPrompt = buildSystemPrompt(accounts, today, namingRules);
 			const journalContext = buildJournalContext(journals, accounts);
 			const full = await sendChat({

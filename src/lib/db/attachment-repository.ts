@@ -2,6 +2,7 @@ import type { Account, Attachment, DocumentType } from '$lib/types';
 import { storage } from '$lib/firebase';
 import { getUid } from '$lib/stores/auth.svelte';
 import { ref, uploadBytes, getDownloadURL, deleteObject, getBlob } from 'firebase/storage';
+import { getJournalById, updateJournal } from './journal-repository';
 
 // ==================== 添付ファイル関連 ====================
 
@@ -332,7 +333,7 @@ export async function updateAttachment(
 	updates: AttachmentUpdateParams,
 	directoryHandle?: FileSystemDirectoryHandle | null
 ): Promise<Attachment> {
-	const journal = await db.journals.get(journalId);
+	const journal = await getJournalById(journalId);
 	if (!journal) {
 		throw new Error('仕訳が見つかりません');
 	}
@@ -403,10 +404,7 @@ export async function updateAttachment(
 	const updatedAttachments = [...journal.attachments];
 	updatedAttachments[attachmentIndex] = updatedAttachment;
 
-	await db.journals.update(journalId, {
-		attachments: updatedAttachments,
-		updatedAt: new Date().toISOString()
-	});
+	await updateJournal(journalId, { attachments: updatedAttachments });
 
 	return updatedAttachment;
 }
