@@ -33,7 +33,15 @@
 				<tbody>
 					{#each data.page3.assets as asset (asset.assetName)}
 						<tr class="border-b">
-							<td class="px-2 py-2">{asset.assetName}</td>
+							<td class="px-2 py-2">
+								{asset.assetName}
+								{#if asset.businessStartDate}
+									<div class="text-xs text-muted-foreground">
+										非業務用から転用（{asset.businessStartDate.substring(0, 7)}、転用時の未償却残高
+										{formatAmount(asset.conversionBookValue ?? 0)}円）
+									</div>
+								{/if}
+							</td>
 							<td class="px-2 py-2">{asset.acquisitionDate}</td>
 							<td class="px-2 py-2 text-right font-mono">{formatAmount(asset.acquisitionCost)}</td>
 							<td class="px-2 py-2 text-center">{asset.usefulLife}</td>

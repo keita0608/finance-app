@@ -11,6 +11,10 @@
  * 備忘価額（1円）まで償却し、残存簿価は必ず1円以上となる。
  * 定率法では償却保証額を下回った時点で改定償却率に切り替わる。
  *
+ * 私用で取得した資産を事業用に転用した場合（businessStartDate あり）は、
+ * 所得税法施行令第85条により、私用だった期間の償却額を差し引いた
+ * 未償却残高から、事業で使い始めた月以降の償却を行う。
+ *
  * @see 国税庁「減価償却のあらまし」
  */
 
@@ -67,6 +71,63 @@ export const DECLINING_BALANCE_RATES: Record<number, number> = {
 	14: 0.143,
 	15: 0.133,
 	20: 0.1
+};
+
+/**
+ * 旧定額法の償却率テーブル（耐用年数 → 償却率）
+ * 平成19年3月31日以前取得の資産用。私用期間の償却額の計算にも使う。
+ * 出典: 国税庁「減価償却資産の償却率表」
+ */
+export const OLD_STRAIGHT_LINE_RATES: Record<number, number> = {
+	2: 0.5,
+	3: 0.333,
+	4: 0.25,
+	5: 0.2,
+	6: 0.166,
+	7: 0.142,
+	8: 0.125,
+	9: 0.111,
+	10: 0.1,
+	11: 0.09,
+	12: 0.083,
+	13: 0.076,
+	14: 0.071,
+	15: 0.066,
+	16: 0.062,
+	17: 0.058,
+	18: 0.055,
+	19: 0.052,
+	20: 0.05,
+	21: 0.048,
+	22: 0.046,
+	23: 0.044,
+	24: 0.042,
+	25: 0.04,
+	26: 0.039,
+	27: 0.037,
+	28: 0.036,
+	29: 0.035,
+	30: 0.034,
+	31: 0.033,
+	32: 0.032,
+	33: 0.031,
+	34: 0.03,
+	35: 0.029,
+	36: 0.028,
+	37: 0.027,
+	38: 0.027,
+	39: 0.026,
+	40: 0.025,
+	41: 0.025,
+	42: 0.024,
+	43: 0.024,
+	44: 0.023,
+	45: 0.023,
+	46: 0.022,
+	47: 0.022,
+	48: 0.021,
+	49: 0.021,
+	50: 0.02
 };
 
 /**
@@ -140,6 +201,89 @@ export function getDepreciationRate(method: DepreciationMethod, usefulLife: numb
 }
 
 // ============================================================
+// 私用から事業用への転用（所得税法施行令 第85条）
+// ============================================================
+
+/** YYYY-MM-DD を年・月・日の数値に分解する（タイムゾーンの影響を受けない） */
+function parseYmd(date: string): { y: number; m: number; d: number } {
+	const [y, m, d] = date.split('-').map(Number);
+	return { y, m, d };
+}
+
+/**
+ * 私用から事業用に転用した資産か
+ * （事業で使い始めた日が取得日より後に設定されている）
+ */
+export function isConvertedAsset(
+	asset: Pick<FixedAsset, 'acquisitionDate' | 'businessStartDate'>
+): boolean {
+	return !!asset.businessStartDate && asset.businessStartDate > asset.acquisitionDate;
+}
+
+/**
+ * 償却を始める日。転用した資産は事業で使い始めた日、それ以外は取得日。
+ */
+export function getDepreciationStartDate(
+	asset: Pick<FixedAsset, 'acquisitionDate' | 'businessStartDate'>
+): string {
+	return isConvertedAsset(asset) ? asset.businessStartDate! : asset.acquisitionDate;
+}
+
+/**
+ * 私用だった期間の年数を求める。
+ * 取得日から事業で使い始めた日の前日までの期間について、
+ * 1年未満の端数が6か月以上なら1年、6か月未満なら切り捨てる。
+ */
+export function calculateNonBusinessYears(
+	acquisitionDate: string,
+	businessStartDate: string
+): number {
+	const a = parseYmd(acquisitionDate);
+	const b = parseYmd(businessStartDate);
+	let months = (b.y - a.y) * 12 + (b.m - a.m);
+	if (b.d < a.d) months -= 1;
+	if (months <= 0) return 0;
+	const years = Math.floor(months / 12);
+	return months % 12 >= 6 ? years + 1 : years;
+}
+
+/**
+ * 私用期間の償却に使う耐用年数（法定耐用年数 × 1.5、1年未満の端数は切り捨て）
+ */
+export function getNonBusinessUsefulLife(usefulLife: number): number {
+	return Math.floor(usefulLife * 1.5);
+}
+
+/**
+ * 私用だった期間の償却額（減価の額）を求める。
+ * 取得価額 × 0.9 × 旧定額法の償却率（耐用年数×1.5年）× 私用だった年数。
+ * 取得価額の90%を上限とし、円未満は切り捨てる。
+ *
+ * @returns 償却額。転用した資産でなければ 0
+ * @throws 耐用年数×1.5年の旧定額法償却率が表にない場合
+ */
+export function calculateNonBusinessDepreciation(asset: FixedAsset): number {
+	if (!isConvertedAsset(asset)) return 0;
+	const years = calculateNonBusinessYears(asset.acquisitionDate, asset.businessStartDate!);
+	if (years === 0) return 0;
+	const life = getNonBusinessUsefulLife(asset.usefulLife);
+	const rate = OLD_STRAIGHT_LINE_RATES[life];
+	if (rate === undefined) {
+		throw new Error(`耐用年数${life}年の旧定額法償却率がありません`);
+	}
+	const amount = Math.floor(asset.acquisitionCost * 0.9 * rate * years);
+	return Math.min(amount, Math.floor(asset.acquisitionCost * 0.9));
+}
+
+/**
+ * 事業で使い始めた時点の未償却残高（償却を始めるときの帳簿価額）。
+ * 転用していない資産は取得価額そのもの。
+ */
+export function getOpeningBookValue(asset: FixedAsset): number {
+	return asset.acquisitionCost - calculateNonBusinessDepreciation(asset);
+}
+
+// ============================================================
 // 減価償却計算関数
 // ============================================================
 
@@ -206,7 +350,8 @@ export function calculateDepreciationMonths(
 /**
  * 指定年度末時点での累計償却額を計算する。
  *
- * 取得年度から指定年度まで各年の償却額を積み上げて算出。
+ * 取得年度（転用した資産は事業で使い始めた年度）から指定年度まで
+ * 各年の償却額を積み上げて算出する。転用した資産は私用期間の償却額も含む。
  * 売却・除却済みの場合は処分年度以降の償却は行わない。
  *
  * @param asset - 固定資産データ
@@ -214,20 +359,21 @@ export function calculateDepreciationMonths(
  * @returns 累計償却額
  */
 export function calculateAccumulatedDepreciation(asset: FixedAsset, fiscalYear: number): number {
-	const acqDate = new Date(asset.acquisitionDate);
-	const acqYear = acqDate.getFullYear();
+	const startDate = getDepreciationStartDate(asset);
+	const startYear = parseYmd(startDate).y;
 
-	if (acqYear > fiscalYear) {
+	if (startYear > fiscalYear) {
 		return 0;
 	}
 
-	let accumulated = 0;
-	let bookValue = asset.acquisitionCost;
+	// 転用した資産は、私用期間の償却額を差し引いた残高から始める
+	let accumulated = calculateNonBusinessDepreciation(asset);
+	let bookValue = asset.acquisitionCost - accumulated;
 
-	// 取得年から対象年度まで年度ごとに計算
-	for (let year = acqYear; year <= fiscalYear; year++) {
+	// 償却開始年から対象年度まで年度ごとに計算
+	for (let year = startYear; year <= fiscalYear; year++) {
 		const months = calculateDepreciationMonths(
-			asset.acquisitionDate,
+			startDate,
 			year,
 			year === fiscalYear ? asset.status : 'active',
 			asset.disposalDate
@@ -281,10 +427,13 @@ export function calculateYearlyDepreciation(
 	months: number,
 	usefulLife: number
 ): number {
+	// 備忘価額（1円）を残す
+	const limit = Math.max(0, Math.round(bookValue) - 1);
+
 	if (method === 'straight-line') {
 		// 定額法: 取得価額 × 償却率 × 月数/12
 		const yearlyAmount = acquisitionCost * rate;
-		return Math.round((yearlyAmount * months) / 12);
+		return Math.min(Math.round((yearlyAmount * months) / 12), limit);
 	} else {
 		// 定率法: 期首帳簿価額 × 償却率 × 月数/12
 		// （保証額を下回る場合は改定償却率を使用）
@@ -300,7 +449,7 @@ export function calculateYearlyDepreciation(
 			depreciation = bookValue * revisedRate;
 		}
 
-		return Math.round((depreciation * months) / 12);
+		return Math.min(Math.round((depreciation * months) / 12), limit);
 	}
 }
 
@@ -323,14 +472,20 @@ export function generateDepreciationRow(
 	fiscalYear: number
 ): DepreciationAssetRow {
 	const months = calculateDepreciationMonths(
-		asset.acquisitionDate,
+		getDepreciationStartDate(asset),
 		fiscalYear,
 		asset.status,
 		asset.disposalDate
 	);
 
-	// 期首の累計償却額（前年度末まで）
-	const prevAccumulated = calculateAccumulatedDepreciation(asset, fiscalYear - 1);
+	// 期首の累計償却額（前年度末まで。転用した資産は私用期間の償却額を含む）
+	const converted = isConvertedAsset(asset);
+	const startYear = parseYmd(getDepreciationStartDate(asset)).y;
+	// 事業で使い始めた年は、私用期間の償却額だけを差し引いた残高から始める
+	const prevAccumulated =
+		converted && startYear === fiscalYear
+			? calculateNonBusinessDepreciation(asset)
+			: calculateAccumulatedDepreciation(asset, fiscalYear - 1);
 	const bookValueStart = asset.acquisitionCost - prevAccumulated;
 
 	// 当年度の償却費
@@ -360,12 +515,20 @@ export function generateDepreciationRow(
 		usefulLife: asset.usefulLife,
 		depreciationRate: asset.depreciationRate,
 		depreciationMonths: months,
-		depreciationBase: asset.acquisitionCost, // 定額法の場合
+		// 定額法は取得価額、定率法は期首の未償却残高
+		depreciationBase:
+			asset.depreciationMethod === 'straight-line' ? asset.acquisitionCost : bookValueStart,
 		currentYearDepreciation,
 		businessRatio: asset.businessRatio,
 		businessDepreciation,
 		accumulatedDepreciation,
-		bookValue
+		bookValue,
+		...(converted
+			? {
+					businessStartDate: asset.businessStartDate,
+					conversionBookValue: getOpeningBookValue(asset)
+				}
+			: {})
 	};
 }
 
@@ -386,8 +549,10 @@ export function generatePage3Depreciation(
 	// アクティブな資産、または当年度に処分した資産を処理
 	const activeAssets = assets.filter(
 		(a) =>
-			a.status === 'active' ||
-			(a.disposalDate && new Date(a.disposalDate).getFullYear() === fiscalYear)
+			// 私用から転用した資産は、事業で使い始める前の年度には載せない
+			!(isConvertedAsset(a) && parseYmd(a.businessStartDate!).y > fiscalYear) &&
+			(a.status === 'active' ||
+				(a.disposalDate && new Date(a.disposalDate).getFullYear() === fiscalYear))
 	);
 
 	const rows = activeAssets.map((asset) => generateDepreciationRow(asset, fiscalYear));
@@ -494,15 +659,31 @@ export function validateFixedAsset(asset: Partial<FixedAsset>): string[] {
 		errors.push('事業専用割合は0〜100の範囲で入力してください');
 	}
 
+	if (asset.businessStartDate) {
+		if (!/^\d{4}-\d{2}-\d{2}$/.test(asset.businessStartDate)) {
+			errors.push('事業で使い始めた日の形式が不正です（YYYY-MM-DD）');
+		} else if (asset.acquisitionDate && asset.businessStartDate <= asset.acquisitionDate) {
+			errors.push('事業で使い始めた日は取得日より後の日付にしてください');
+		} else if (
+			asset.usefulLife &&
+			OLD_STRAIGHT_LINE_RATES[getNonBusinessUsefulLife(asset.usefulLife)] === undefined
+		) {
+			errors.push('私用から転用した資産は、耐用年数33年までに対応しています');
+		}
+	}
+
 	return errors;
 }
 
 /**
  * 少額減価償却資産の特例が適用可能か判定
- * （青色申告者のみ、30万円未満の資産）
+ * （青色申告者のみ。令和8年4月1日以後の取得は40万円未満、それより前は30万円未満）
+ *
+ * @param acquisitionDate - 取得日（YYYY-MM-DD）。省略時は最新の基準（40万円未満）
  */
-export function isSmallScaleAsset(acquisitionCost: number): boolean {
-	return acquisitionCost < 300000;
+export function isSmallScaleAsset(acquisitionCost: number, acquisitionDate?: string): boolean {
+	const limit = !acquisitionDate || acquisitionDate >= '2026-04-01' ? 400000 : 300000;
+	return acquisitionCost < limit;
 }
 
 /**

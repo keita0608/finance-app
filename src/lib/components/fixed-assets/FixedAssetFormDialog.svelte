@@ -10,7 +10,14 @@
 		FixedAsset,
 		FixedAssetCategory
 	} from '$lib/types/blue-return-types';
-	import { getDepreciationRate } from '$lib/utils/depreciation';
+	import {
+		calculateNonBusinessDepreciation,
+		calculateNonBusinessYears,
+		getDepreciationRate,
+		getNonBusinessUsefulLife,
+		OLD_STRAIGHT_LINE_RATES
+	} from '$lib/utils/depreciation';
+	import { formatAmount } from '$lib/utils/blue-return';
 	import { localDateString } from '$lib/utils/date';
 
 	// カテゴリラベル
@@ -46,10 +53,38 @@
 	let formDepreciationMethod = $state<DepreciationMethod>('straight-line');
 	let formBusinessRatio = $state(100);
 	let formMemo = $state('');
+	let formConverted = $state(false);
+	let formBusinessStartDate = $state('');
 	let formError = $state('');
 
 	// 償却率の自動計算
 	const calculatedRate = $derived(getDepreciationRate(formDepreciationMethod, formUsefulLife));
+
+	// 私用から転用した資産の、転用時の未償却残高（プレビュー）
+	const conversionPreview = $derived.by(() => {
+		if (!formConverted || !formAcquisitionDate || !formBusinessStartDate) return null;
+		if (formBusinessStartDate <= formAcquisitionDate || formAcquisitionCost <= 0) return null;
+		const life = getNonBusinessUsefulLife(formUsefulLife);
+		const oldRate = OLD_STRAIGHT_LINE_RATES[life];
+		if (oldRate === undefined) return null;
+		const years = calculateNonBusinessYears(formAcquisitionDate, formBusinessStartDate);
+		const amount = calculateNonBusinessDepreciation({
+			id: '',
+			name: '',
+			category: formCategory,
+			acquisitionDate: formAcquisitionDate,
+			businessStartDate: formBusinessStartDate,
+			acquisitionCost: formAcquisitionCost,
+			usefulLife: formUsefulLife,
+			depreciationMethod: formDepreciationMethod,
+			depreciationRate: calculatedRate,
+			businessRatio: formBusinessRatio,
+			status: 'active',
+			createdAt: '',
+			updatedAt: ''
+		});
+		return { years, life, oldRate, amount, bookValue: formAcquisitionCost - amount };
+	});
 
 	// ダイアログが開いた時にフォームを初期化
 	$effect(() => {
@@ -63,6 +98,8 @@
 				formDepreciationMethod = editingAsset.depreciationMethod;
 				formBusinessRatio = editingAsset.businessRatio;
 				formMemo = editingAsset.memo ?? '';
+				formConverted = !!editingAsset.businessStartDate;
+				formBusinessStartDate = editingAsset.businessStartDate ?? '';
 			} else {
 				formName = '';
 				formCategory = 'equipment';
@@ -72,6 +109,8 @@
 				formDepreciationMethod = 'straight-line';
 				formBusinessRatio = 100;
 				formMemo = '';
+				formConverted = false;
+				formBusinessStartDate = '';
 			}
 			formError = '';
 		}
@@ -100,6 +139,21 @@
 			formError = '事業専用割合は0〜100の範囲で入力してください';
 			return;
 		}
+		if (formConverted) {
+			if (!formBusinessStartDate) {
+				formError = '事業で使い始めた日を入力してください';
+				return;
+			}
+			if (formBusinessStartDate <= formAcquisitionDate) {
+				formError = '事業で使い始めた日は取得日より後の日付にしてください';
+				return;
+			}
+			if (OLD_STRAIGHT_LINE_RATES[getNonBusinessUsefulLife(formUsefulLife)] === undefined) {
+				formError = '私用から転用した資産は、耐用年数33年までに対応しています';
+				return;
+			}
+		}
+		const businessStartDate = formConverted ? formBusinessStartDate : undefined;
 
 		try {
 			if (editingAsset) {
@@ -112,6 +166,7 @@
 					depreciationMethod: formDepreciationMethod,
 					depreciationRate: calculatedRate,
 					businessRatio: formBusinessRatio,
+					businessStartDate,
 					memo: formMemo.trim() || undefined
 				});
 			} else {
@@ -125,6 +180,7 @@
 					depreciationRate: calculatedRate,
 					businessRatio: formBusinessRatio,
 					status: 'active',
+					businessStartDate,
 					memo: formMemo.trim() || undefined
 				});
 			}
@@ -261,6 +317,37 @@
 				<p class="text-xs text-muted-foreground">
 					事業で使用している割合。100%未満の場合、償却費は按分されます
 				</p>
+			</div>
+
+			<div class="space-y-3 rounded-md border p-3">
+				<label class="flex min-h-11 cursor-pointer items-center gap-2 text-sm font-medium">
+					<input type="checkbox" class="size-4" bind:checked={formConverted} />
+					私用で買ったものを、あとから事業でも使い始めた
+				</label>
+				{#if formConverted}
+					<div class="space-y-2">
+						<Label for="businessStartDate">事業で使い始めた日</Label>
+						<Input id="businessStartDate" type="date" bind:value={formBusinessStartDate} />
+					</div>
+					{#if conversionPreview}
+						<dl class="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
+							<dt class="text-muted-foreground">私用だった期間</dt>
+							<dd>{conversionPreview.years}年（6か月以上の端数は1年）</dd>
+							<dt class="text-muted-foreground">私用期間の償却額</dt>
+							<dd class="font-mono">
+								{formatAmount(conversionPreview.amount)}円
+							</dd>
+							<dt class="text-muted-foreground">転用時の未償却残高</dt>
+							<dd class="font-mono font-medium">
+								{formatAmount(conversionPreview.bookValue)}円
+							</dd>
+						</dl>
+						<p class="text-xs text-muted-foreground">
+							私用期間の償却額 = 取得価額 × 0.9 × 旧定額法の償却率 {conversionPreview.oldRate}（耐用年数{conversionPreview.life}年）×
+							{conversionPreview.years}年。事業で使い始めた月から、この残高を償却します
+						</p>
+					{/if}
+				{/if}
 			</div>
 
 			<div class="space-y-2">

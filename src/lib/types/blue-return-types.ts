@@ -80,6 +80,7 @@ export interface FixedAsset {
 	businessRatio: number; // 事業専用割合（0-100）
 	status: 'active' | 'sold' | 'disposed'; // 状態（使用中/売却/除却）
 	disposalDate?: string; // 売却・除却日
+	businessStartDate?: string; // 事業で使い始めた日（私用から転用した資産のみ。YYYY-MM-DD）
 	memo?: string; // メモ
 	createdAt: string;
 	updatedAt: string;
@@ -102,6 +103,8 @@ export interface DepreciationAssetRow {
 	businessDepreciation: number; // 本年分の必要経費算入額
 	accumulatedDepreciation: number; // 期末償却累計額
 	bookValue: number; // 期末未償却残高（帳簿価額）
+	businessStartDate?: string; // 事業で使い始めた日（転用した資産のみ）
+	conversionBookValue?: number; // 転用時の未償却残高（転用した資産のみ）
 }
 
 // ============================================================

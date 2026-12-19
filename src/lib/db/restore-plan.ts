@@ -146,6 +146,7 @@ export function toFixedAssetDoc(asset: FixedAsset): Record<string, unknown> {
 		businessRatio: asset.businessRatio,
 		status: asset.status,
 		disposalDate: asset.disposalDate,
+		businessStartDate: asset.businessStartDate,
 		memo: asset.memo,
 		createdAt: asset.createdAt,
 		updatedAt: asset.updatedAt
