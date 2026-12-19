@@ -46,6 +46,7 @@
 	} from '@lucide/svelte';
 	import { SvelteMap } from 'svelte/reactivity';
 	import { toast } from 'svelte-sonner';
+	import { localDateString } from '$lib/utils/date';
 
 	interface Props {
 		availableYears: number[];
@@ -158,7 +159,7 @@
 				}
 			});
 
-			const dateStr = new Date().toISOString().slice(0, 10);
+			const dateStr = localDateString();
 			downloadZip(zipBlob, `e-shiwake_backup_${dateStr}.zip`);
 
 			const now = new Date().toISOString();

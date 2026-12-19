@@ -9,8 +9,18 @@ import type {
 import type { FixedAsset } from '$lib/types/blue-return-types';
 import type { Invoice } from '$lib/types/invoice';
 import { userCol } from './database';
-import { doc, getDoc, getDocs, setDoc, updateDoc, deleteDoc, query, where } from 'firebase/firestore';
+import { doc, getDoc, setDoc, updateDoc } from 'firebase/firestore';
 import { restoreAllSettings } from './settings-repository';
+import { deleteDocsInBatches, listDocIds, setDocsInBatches } from './batch';
+import {
+	buildRestorePlan,
+	idsToDelete,
+	RESTORE_ORDER,
+	toAccountDoc,
+	toJournalDoc,
+	type RestoreCollection,
+	type RestorePlan
+} from './restore-plan';
 import { getAllJournals, getJournalsByYear, updateJournal } from './journal-repository';
 import { getAllVendors } from './vendor-repository';
 import { getAllAccounts } from './account-repository';
@@ -76,11 +86,6 @@ export function detectDataType(data: unknown): 'backup' | 'export' | 'unknown' {
 	return 'unknown';
 }
 
-async function clearCollection(name: string): Promise<void> {
-	const snap = await getDocs(userCol(name));
-	for (const d of snap.docs) await deleteDoc(d.ref);
-}
-
 export async function importData(
 	data: ExportData,
 	mode: ImportMode = 'merge'
@@ -97,12 +102,9 @@ export async function importData(
 	};
 
 	try {
-		if (mode === 'overwrite') {
-			const existingJournals = await getJournalsByYear(data.fiscalYear);
-			for (const journal of existingJournals) {
-				await deleteDoc(doc(userCol('journals'), journal.id));
-			}
-		}
+		// 上書きモード: 対象年度の既存仕訳IDを控えておき、書き込み成功後にファイルに無いものだけ削除する
+		const overwriteTargetIds =
+			mode === 'overwrite' ? (await getJournalsByYear(data.fiscalYear)).map((j) => j.id) : [];
 
 		// 勘定科目のインポート
 		for (const account of data.accounts) {
@@ -114,7 +116,9 @@ export async function importData(
 					await updateDoc(doc(userCol('accounts'), account.code), {
 						defaultTaxCategory: account.defaultTaxCategory,
 						businessRatioEnabled: account.businessRatioEnabled,
-						defaultBusinessRatio: account.defaultBusinessRatio
+						defaultBusinessRatio: account.defaultBusinessRatio,
+						isFavorite: account.isFavorite,
+						evidenceOptional: account.evidenceOptional
 					});
 				}
 				continue;
@@ -122,14 +126,8 @@ export async function importData(
 
 			if (!existing) {
 				await setDoc(doc(userCol('accounts'), account.code), {
-					code: account.code,
-					name: account.name,
-					type: account.type,
-					isSystem: false,
-					defaultTaxCategory: account.defaultTaxCategory,
-					businessRatioEnabled: account.businessRatioEnabled,
-					defaultBusinessRatio: account.defaultBusinessRatio,
-					createdAt: account.createdAt
+					...toAccountDoc(account),
+					isSystem: false
 				});
 				result.accountsImported++;
 			} else if (mode === 'overwrite') {
@@ -138,7 +136,9 @@ export async function importData(
 					type: account.type,
 					defaultTaxCategory: account.defaultTaxCategory,
 					businessRatioEnabled: account.businessRatioEnabled,
-					defaultBusinessRatio: account.defaultBusinessRatio
+					defaultBusinessRatio: account.defaultBusinessRatio,
+					isFavorite: account.isFavorite,
+					evidenceOptional: account.evidenceOptional
 				});
 				result.accountsImported++;
 			}
@@ -163,58 +163,21 @@ export async function importData(
 		for (const journal of data.journals) {
 			const existingSnap = await getDoc(doc(userCol('journals'), journal.id));
 
-			const cleanJournal: JournalEntry = {
-				id: journal.id,
-				date: journal.date,
-				lines: (journal.lines || []).map((line) => ({
-					id: line.id,
-					type: line.type,
-					accountCode: line.accountCode,
-					amount: line.amount,
-					taxCategory: line.taxCategory,
-					memo: line.memo,
-					_businessRatioApplied: line._businessRatioApplied,
-					_originalAmount: line._originalAmount,
-					_businessRatio: line._businessRatio,
-					_businessRatioGenerated: line._businessRatioGenerated
-				})),
-				vendor: journal.vendor,
-				description: journal.description,
-				evidenceStatus: journal.evidenceStatus,
-				attachments: (journal.attachments || []).map((att) => ({
-					id: att.id,
-					journalEntryId: att.journalEntryId,
-					documentDate: att.documentDate,
-					documentType: att.documentType,
-					originalName: att.originalName,
-					generatedName: att.generatedName,
-					mimeType: att.mimeType,
-					size: att.size,
-					description: att.description,
-					amount: att.amount,
-					vendor: att.vendor,
-					storageType: att.storageType,
-					filePath: att.filePath,
-					exportedAt: att.exportedAt,
-					blobPurgedAt: att.blobPurgedAt,
-					archived: att.archived,
-					createdAt: att.createdAt
-				})),
-				createdAt: journal.createdAt,
-				updatedAt: journal.updatedAt
-			};
+			const cleanJournal = toJournalDoc(journal);
 
 			if (!existingSnap.exists()) {
 				await setDoc(doc(userCol('journals'), journal.id), cleanJournal);
 				result.journalsImported++;
 			} else if (mode === 'overwrite') {
-				const { createdAt: _c, id: _i, ...updates } = cleanJournal;
-				await updateDoc(doc(userCol('journals'), journal.id), {
-					...updates,
-					updatedAt: journal.updatedAt
-				});
+				// 上書きはドキュメントごと置き換える（ファイル側で消えた項目も反映するため）
+				await setDoc(doc(userCol('journals'), journal.id), cleanJournal);
 				result.journalsImported++;
 			}
+		}
+
+		if (mode === 'overwrite') {
+			const keep = data.journals.map((j) => ({ id: j.id, data: {} }));
+			await deleteDocsInBatches('journals', idsToDelete(overwriteTargetIds, keep));
 		}
 
 		// 固定資産のインポート
@@ -476,179 +439,53 @@ export async function importBackupData(data: BackupData): Promise<FullRestoreRes
 		errors: []
 	};
 
+	// 1. 書き込むデータを先に全件組み立てる。不正なデータがあればここで中断（何も消さない）
+	let plan: RestorePlan;
 	try {
-		await clearCollection('journals');
-		await clearCollection('accounts');
-		await clearCollection('vendors');
-		await clearCollection('fixed_assets');
-		await clearCollection('invoices');
-
-		for (const account of data.accounts) {
-			try {
-				await setDoc(doc(userCol('accounts'), account.code), {
-					code: account.code,
-					name: account.name,
-					type: account.type,
-					isSystem: account.isSystem,
-					defaultTaxCategory: account.defaultTaxCategory,
-					businessRatioEnabled: account.businessRatioEnabled,
-					defaultBusinessRatio: account.defaultBusinessRatio,
-					createdAt: account.createdAt
-				});
-				result.accountsRestored++;
-			} catch (error) {
-				result.errors.push(
-					`勘定科目 ${account.code}: ${error instanceof Error ? error.message : '不明なエラー'}`
-				);
-			}
-		}
-
-		for (const vendor of data.vendors) {
-			try {
-				await setDoc(doc(userCol('vendors'), vendor.id), {
-					id: vendor.id,
-					name: vendor.name,
-					address: vendor.address,
-					contactName: vendor.contactName,
-					email: vendor.email,
-					phone: vendor.phone,
-					paymentTerms: vendor.paymentTerms,
-					note: vendor.note,
-					createdAt: vendor.createdAt,
-					updatedAt: vendor.updatedAt
-				});
-				result.vendorsRestored++;
-			} catch (error) {
-				result.errors.push(
-					`取引先 ${vendor.name}: ${error instanceof Error ? error.message : '不明なエラー'}`
-				);
-			}
-		}
-
-		for (const journal of data.journals) {
-			try {
-				const cleanJournal: JournalEntry = {
-					id: journal.id,
-					date: journal.date,
-					lines: (journal.lines || []).map((line) => ({
-						id: line.id,
-						type: line.type,
-						accountCode: line.accountCode,
-						amount: line.amount,
-						taxCategory: line.taxCategory,
-						memo: line.memo,
-						_businessRatioApplied: line._businessRatioApplied,
-						_originalAmount: line._originalAmount,
-						_businessRatio: line._businessRatio,
-						_businessRatioGenerated: line._businessRatioGenerated
-					})),
-					vendor: journal.vendor,
-					description: journal.description,
-					evidenceStatus: journal.evidenceStatus,
-					attachments: (journal.attachments || []).map((att) => ({
-						id: att.id,
-						journalEntryId: att.journalEntryId,
-						documentDate: att.documentDate,
-						documentType: att.documentType,
-						originalName: att.originalName,
-						generatedName: att.generatedName,
-						mimeType: att.mimeType,
-						size: att.size,
-						description: att.description,
-						amount: att.amount,
-						vendor: att.vendor,
-						storageType: att.storageType,
-						filePath: att.filePath,
-						exportedAt: att.exportedAt,
-						blobPurgedAt: att.blobPurgedAt,
-						archived: att.archived,
-						createdAt: att.createdAt
-					})),
-					createdAt: journal.createdAt,
-					updatedAt: journal.updatedAt
-				};
-				await setDoc(doc(userCol('journals'), journal.id), cleanJournal);
-				result.journalsRestored++;
-			} catch (error) {
-				result.errors.push(
-					`仕訳 ${journal.id}: ${error instanceof Error ? error.message : '不明なエラー'}`
-				);
-			}
-		}
-
-		if (data.fixedAssets && Array.isArray(data.fixedAssets)) {
-			for (const asset of data.fixedAssets as FixedAsset[]) {
-				try {
-					await setDoc(doc(userCol('fixed_assets'), asset.id), {
-						id: asset.id,
-						name: asset.name,
-						category: asset.category,
-						acquisitionDate: asset.acquisitionDate,
-						acquisitionCost: asset.acquisitionCost,
-						usefulLife: asset.usefulLife,
-						depreciationMethod: asset.depreciationMethod,
-						depreciationRate: asset.depreciationRate,
-						businessRatio: asset.businessRatio,
-						status: asset.status,
-						disposalDate: asset.disposalDate,
-						memo: asset.memo,
-						createdAt: asset.createdAt,
-						updatedAt: asset.updatedAt
-					});
-					result.fixedAssetsRestored++;
-				} catch (error) {
-					result.errors.push(
-						`固定資産 ${asset.name}: ${error instanceof Error ? error.message : '不明なエラー'}`
-					);
-				}
-			}
-		}
-
-		if (data.invoices && Array.isArray(data.invoices)) {
-			for (const invoice of data.invoices as Invoice[]) {
-				try {
-					const cleanItems = JSON.parse(JSON.stringify(invoice.items || []));
-					const cleanTaxBreakdown = JSON.parse(JSON.stringify(invoice.taxBreakdown));
-					await setDoc(doc(userCol('invoices'), invoice.id), {
-						id: invoice.id,
-						invoiceNumber: invoice.invoiceNumber,
-						issueDate: invoice.issueDate,
-						dueDate: invoice.dueDate,
-						vendorId: invoice.vendorId,
-						items: cleanItems,
-						subtotal: invoice.subtotal,
-						taxAmount: invoice.taxAmount,
-						total: invoice.total,
-						taxBreakdown: cleanTaxBreakdown,
-						status: invoice.status,
-						note: invoice.note,
-						journalId: invoice.journalId,
-						createdAt: invoice.createdAt,
-						updatedAt: invoice.updatedAt
-					});
-					result.invoicesRestored++;
-				} catch (error) {
-					result.errors.push(
-						`請求書 ${invoice.invoiceNumber}: ${error instanceof Error ? error.message : '不明なエラー'}`
-					);
-				}
-			}
-		}
-
-		if (data.allSettings && typeof data.allSettings === 'object') {
-			try {
-				await restoreAllSettings(data.allSettings as Partial<SettingsValueMap>);
-				result.settingsRestored = true;
-			} catch (e) {
-				result.errors.push(`設定の復元に失敗: ${e instanceof Error ? e.message : '不明なエラー'}`);
-			}
-		}
-
-		result.success = true;
+		plan = buildRestorePlan(data);
 	} catch (error) {
 		result.errors.push(error instanceof Error ? error.message : '不明なエラー');
+		return result;
 	}
 
+	try {
+		// 2. 既存IDを控えてから、バックアップの内容を書き込む（同じIDは上書き）
+		const existingIds = new Map<RestoreCollection, string[]>();
+		for (const name of RESTORE_ORDER) {
+			existingIds.set(name, await listDocIds(name));
+		}
+		for (const name of RESTORE_ORDER) {
+			await setDocsInBatches(name, plan[name]);
+		}
+		result.accountsRestored = plan.accounts.length;
+		result.vendorsRestored = plan.vendors.length;
+		result.journalsRestored = plan.journals.length;
+		result.fixedAssetsRestored = plan.fixed_assets.length;
+		result.invoicesRestored = plan.invoices.length;
+
+		// 3. 書き込みが全部成功した後で、バックアップに無い既存データだけを削除
+		for (const name of RESTORE_ORDER) {
+			await deleteDocsInBatches(name, idsToDelete(existingIds.get(name) ?? [], plan[name]));
+		}
+	} catch (error) {
+		result.errors.push(
+			`復元を中断しました（既存データは削除していません）: ${
+				error instanceof Error ? error.message : '不明なエラー'
+			}`
+		);
+		return result;
+	}
+
+	if (data.allSettings && typeof data.allSettings === 'object') {
+		try {
+			await restoreAllSettings(data.allSettings as Partial<SettingsValueMap>);
+			result.settingsRestored = true;
+		} catch (e) {
+			result.errors.push(`設定の復元に失敗: ${e instanceof Error ? e.message : '不明なエラー'}`);
+		}
+	}
+
+	result.success = true;
 	return result;
 }
 

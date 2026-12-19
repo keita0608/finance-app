@@ -8,6 +8,7 @@
 	import { toast } from 'svelte-sonner';
 	import { addJournal, updateInvoice } from '$lib/db';
 	import { generateSalesJournal, generateDepositJournal } from '$lib/utils/invoice-journal';
+	import { localDateString } from '$lib/utils/date';
 
 	interface Props {
 		open: boolean;
@@ -20,12 +21,12 @@
 
 	let { open = $bindable(), journalType, invoice, invoiceId, vendor, onsave }: Props = $props();
 
-	let depositDate = $state(new Date().toISOString().slice(0, 10));
+	let depositDate = $state(localDateString());
 
 	// ダイアログが開いた時に入金日をリセット
 	$effect(() => {
 		if (open) {
-			depositDate = new Date().toISOString().slice(0, 10);
+			depositDate = localDateString();
 		}
 	});
 

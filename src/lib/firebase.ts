@@ -1,6 +1,6 @@
 import { initializeApp, getApps } from 'firebase/app';
 import { getAuth } from 'firebase/auth';
-import { getFirestore } from 'firebase/firestore';
+import { getFirestore, initializeFirestore, type Firestore } from 'firebase/firestore';
 import { getStorage } from 'firebase/storage';
 
 const firebaseConfig = {
@@ -12,8 +12,18 @@ const firebaseConfig = {
 	appId: import.meta.env.VITE_FIREBASE_APP_ID
 };
 
-const app = getApps().length === 0 ? initializeApp(firebaseConfig) : getApps()[0];
+const isFirstInit = getApps().length === 0;
+const app = isFirstInit ? initializeApp(firebaseConfig) : getApps()[0];
 
 export const auth = getAuth(app);
-export const firestore = getFirestore(app);
+
+/**
+ * Firestore は既定で undefined を含むドキュメントの書き込みを拒否する。
+ * 任意項目（memo, address, businessRatioEnabled など）が未設定のレコードを
+ * 復元・登録できるよう、undefined のフィールドは無視して書き込む。
+ */
+export const firestore: Firestore = isFirstInit
+	? initializeFirestore(app, { ignoreUndefinedProperties: true })
+	: getFirestore(app);
+
 export const storage = getStorage(app);

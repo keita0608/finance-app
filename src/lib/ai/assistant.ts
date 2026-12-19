@@ -43,7 +43,9 @@ export function buildSystemPrompt(
 ): string {
 	const accountList = accounts
 		.map((a) => {
-			const tax = a.defaultTaxCategory ? `（デフォルト税区分: ${TaxCategoryLabels[a.defaultTaxCategory]}）` : '';
+			const tax = a.defaultTaxCategory
+				? `（デフォルト税区分: ${TaxCategoryLabels[a.defaultTaxCategory]}）`
+				: '';
 			return `- ${a.code} ${a.name} [${AccountTypeLabels[a.type]}]${tax}`;
 		})
 		.join('\n');
@@ -121,7 +123,10 @@ export function buildJournalContext(
 	const rows = [...journals]
 		.sort((a, b) => b.date.localeCompare(a.date))
 		.slice(0, limit)
-		.map((j) => `${j.date}|${j.description}|${j.vendor}|借:${fmtLines(j, 'debit')}|貸:${fmtLines(j, 'credit')}`);
+		.map(
+			(j) =>
+				`${j.date}|${j.description}|${j.vendor}|借:${fmtLines(j, 'debit')}|貸:${fmtLines(j, 'credit')}`
+		);
 
 	return `## このユーザーの過去の仕訳例（新しい順・最大${limit}件）
 同様の取引を相談されたら、過去の仕訳と同じ勘定科目・摘要のパターンで提案してください。
@@ -217,9 +222,7 @@ async function sendGemini(
 		parts: [{ text: m.content }]
 	}));
 
-	const systemInstruction = journalContext
-		? `${systemPrompt}\n\n${journalContext}`
-		: systemPrompt;
+	const systemInstruction = journalContext ? `${systemPrompt}\n\n${journalContext}` : systemPrompt;
 
 	const stream = await ai.models.generateContentStream({
 		model: GEMINI_MODEL,
@@ -279,21 +282,65 @@ const VALID_TAX_CATEGORIES = new Set([
 ]);
 
 /**
+ * 科目名から勘定科目を特定する
+ *
+ * 1. 科目名の完全一致 → 2. 科目コードの完全一致 → 3. 部分一致（候補が1つに絞れる場合のみ）
+ * 部分一致で複数の候補がある場合（例:「預金」→ 普通預金・定期預金）は誤登録を避けるためエラーにする。
+ */
+export function resolveAccount(accountName: string, accounts: Account[]): Account {
+	const name = (accountName ?? '').trim();
+	if (!name) throw new Error('勘定科目が指定されていない行があります');
+
+	const exact = accounts.find((a) => a.name === name) ?? accounts.find((a) => a.code === name);
+	if (exact) return exact;
+
+	const partial = accounts.filter((a) => a.name.includes(name) || name.includes(a.name));
+	if (partial.length === 1) return partial[0];
+	if (partial.length > 1) {
+		throw new Error(
+			`勘定科目「${name}」に該当する候補が複数あります（${partial.map((a) => a.name).join('、')}）。科目名を指定し直してください`
+		);
+	}
+	throw new Error(`勘定科目「${name}」が見つかりません`);
+}
+
+function isValidDateString(date: unknown): date is string {
+	if (typeof date !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(date)) return false;
+	const d = new Date(`${date}T00:00:00Z`);
+	return !isNaN(d.getTime()) && d.toISOString().slice(0, 10) === date;
+}
+
+/**
  * 仕訳提案を JournalEntry の登録データに変換
  *
- * @throws 科目名が勘定科目マスタに見つからない場合
+ * AIの出力は誤りうるため、登録前に日付・金額・貸借一致・科目を検証する。
+ * @throws 検証に失敗した場合（メッセージはそのままユーザーに表示される）
  */
 export function suggestionToJournalData(
 	suggestion: SuggestedJournal,
 	accounts: Account[]
 ): Omit<JournalEntry, 'id' | 'createdAt' | 'updatedAt'> {
-	const lines: JournalLine[] = suggestion.lines.map((l) => {
-		const account =
-			accounts.find((a) => a.name === l.accountName) ??
-			accounts.find((a) => a.name.includes(l.accountName) || l.accountName.includes(a.name));
-		if (!account) {
-			throw new Error(`勘定科目「${l.accountName}」が見つかりません`);
+	if (!isValidDateString(suggestion.date)) {
+		throw new Error(`日付「${suggestion.date}」が正しくありません（YYYY-MM-DD形式）`);
+	}
+	if (!Array.isArray(suggestion.lines) || suggestion.lines.length < 2) {
+		throw new Error('仕訳には借方・貸方の行が必要です');
+	}
+
+	let debitTotal = 0;
+	let creditTotal = 0;
+	const lines: JournalLine[] = suggestion.lines.map((l, i) => {
+		if (l.type !== 'debit' && l.type !== 'credit') {
+			throw new Error(`${i + 1}行目の貸借区分が正しくありません`);
 		}
+		const amount = l.amount;
+		if (typeof amount !== 'number' || !Number.isInteger(amount) || amount <= 0) {
+			throw new Error(`${i + 1}行目の金額「${String(amount)}」が正しくありません（1円以上の整数）`);
+		}
+		if (l.type === 'debit') debitTotal += amount;
+		else creditTotal += amount;
+
+		const account = resolveAccount(l.accountName, accounts);
 		const taxCategory = VALID_TAX_CATEGORIES.has(l.taxCategory ?? '')
 			? (l.taxCategory as TaxCategory)
 			: account.defaultTaxCategory;
@@ -301,10 +348,19 @@ export function suggestionToJournalData(
 			id: crypto.randomUUID(),
 			type: l.type,
 			accountCode: account.code,
-			amount: l.amount,
+			amount,
 			taxCategory
 		};
 	});
+
+	if (debitTotal === 0 || creditTotal === 0) {
+		throw new Error('借方・貸方の両方に金額が必要です');
+	}
+	if (debitTotal !== creditTotal) {
+		throw new Error(
+			`借方合計（${debitTotal.toLocaleString()}円）と貸方合計（${creditTotal.toLocaleString()}円）が一致しません`
+		);
+	}
 
 	return {
 		date: suggestion.date,

@@ -1,0 +1,18 @@
+rules_version = '2';
+
+// 電子仕訳サイト: 証憑ファイルは users/{uid}/attachments/{attachmentId} に保存される。
+// 本人だけが読み書きでき、1ファイル50MBまで。それ以外はすべて拒否する。
+service firebase.storage {
+  match /b/{bucket}/o {
+    match /users/{userId}/attachments/{attachmentId} {
+      allow read, delete: if request.auth != null && request.auth.uid == userId;
+      allow create, update: if request.auth != null
+        && request.auth.uid == userId
+        && request.resource.size < 50 * 1024 * 1024;
+    }
+
+    match /{allPaths=**} {
+      allow read, write: if false;
+    }
+  }
+}

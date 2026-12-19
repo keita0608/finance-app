@@ -5,6 +5,7 @@
 import type { Invoice, InvoiceItem } from '$lib/types/invoice';
 import type { BusinessInfo } from '$lib/types/blue-return-types';
 import type { Vendor } from '$lib/types';
+import { localDateString } from './date';
 
 /**
  * 明細行の金額を計算する（小数点以下切り捨て）
@@ -104,7 +105,7 @@ export function calculateInvoiceAmounts(items: InvoiceItem[]): {
  * // => { invoiceNumber: '', issueDate: '2025-04-04', dueDate: '2025-04-30', ... }
  */
 export function createEmptyInvoice(): Omit<Invoice, 'id' | 'createdAt' | 'updatedAt'> {
-	const today = new Date().toISOString().slice(0, 10);
+	const today = localDateString();
 	// デフォルトの支払期限は月末
 	const dueDate = getMonthEndDate(today);
 

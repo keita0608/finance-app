@@ -15,6 +15,7 @@ import {
 	getAllVendors
 } from './index';
 import { clearAllTables } from './test-helpers';
+import { localDateString } from '$lib/utils/date';
 
 describe('仕訳管理', () => {
 	beforeEach(async () => {
@@ -30,7 +31,7 @@ describe('仕訳管理', () => {
 		it('空の仕訳を作成できる', () => {
 			const journal = createEmptyJournal();
 
-			expect(journal.date).toBe(new Date().toISOString().slice(0, 10));
+			expect(journal.date).toBe(localDateString());
 			expect(journal.lines).toHaveLength(2);
 			expect(journal.lines[0].type).toBe('debit');
 			expect(journal.lines[1].type).toBe('credit');

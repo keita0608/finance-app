@@ -11,6 +11,7 @@
 		FixedAssetCategory
 	} from '$lib/types/blue-return-types';
 	import { getDepreciationRate } from '$lib/utils/depreciation';
+	import { localDateString } from '$lib/utils/date';
 
 	// カテゴリラベル
 	const categoryLabels: Record<FixedAssetCategory, string> = {
@@ -65,7 +66,7 @@
 			} else {
 				formName = '';
 				formCategory = 'equipment';
-				formAcquisitionDate = new Date().toISOString().split('T')[0];
+				formAcquisitionDate = localDateString();
 				formAcquisitionCost = 0;
 				formUsefulLife = 4;
 				formDepreciationMethod = 'straight-line';
