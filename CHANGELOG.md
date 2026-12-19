@@ -5,6 +5,10 @@ e-shiwake（電子仕訳）の変更履歴。[Keep a Changelog](https://keepacha
 
 ## [Unreleased]
 
+### Changed
+
+- AIアシスタントの Gemini モデルを `gemini-2.5-flash` から `gemini-3.8-flash` に変更（2.5 Flash は 2026-12-01 に提供終了し、新規プロジェクトのAPIキーでは 404 になるため）
+
 ### Security
 
 - Firestore / Storage のセキュリティルール（`firestore.rules` / `storage.rules`）をリポジトリで管理。本人のデータ（`users/{uid}/...`）以外へのアクセスをすべて拒否し、証憑は1ファイル50MBまで

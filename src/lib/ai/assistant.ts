@@ -31,7 +31,7 @@ export interface SuggestedJournal {
 }
 
 const CLAUDE_MODEL = 'claude-opus-4-8';
-const GEMINI_MODEL = 'gemini-2.5-flash';
+const GEMINI_MODEL = 'gemini-3.8-flash';
 
 /**
  * 勘定科目マスタと複式簿記ルールからシステムプロンプトを構築
