@@ -25,6 +25,8 @@ export interface SearchCriteria {
 	monthDay?: string;
 	/** ★マーク付きのみ */
 	starred?: boolean;
+	/** 証憑のない経費の仕訳のみ（証憑が必要な経費科目のコード） */
+	missingEvidenceCodes?: string[];
 }
 
 /**
@@ -70,6 +72,14 @@ export function parseSearchQuery(query: string, accounts: Account[]): SearchCrit
 		// ★マーク付きのみ（★ または ☆）
 		if (token === '★' || token === '☆') {
 			criteria.starred = true;
+			continue;
+		}
+
+		// 証憑のない経費（証憑不要科目を除く）
+		if (token === '証憑なし') {
+			criteria.missingEvidenceCodes = accounts
+				.filter((a) => a.type === 'expense' && !a.evidenceOptional)
+				.map((a) => a.code);
 			continue;
 		}
 
@@ -190,6 +200,18 @@ export function filterJournals(journals: JournalEntry[], criteria: SearchCriteri
 	return journals.filter((journal) => {
 		// ★マーク付きのみ
 		if (criteria.starred && !journal.starred) return false;
+
+		// 証憑のない経費のみ
+		if (criteria.missingEvidenceCodes) {
+			const codes = criteria.missingEvidenceCodes;
+			if (journal.evidenceStatus !== 'none' || journal.attachments.length > 0) return false;
+			if (
+				!journal.lines.some(
+					(l) => l.type === 'debit' && l.amount > 0 && codes.includes(l.accountCode)
+				)
+			)
+				return false;
+		}
 
 		// テキスト検索（摘要・取引先）- すべてのテキストに一致する必要がある
 		if (criteria.text.length > 0) {

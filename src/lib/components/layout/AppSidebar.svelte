@@ -25,7 +25,8 @@
 	const fiscalYear = useFiscalYear();
 
 	// パス比較用のヘルパー（ベースパスを除去して比較）
-	const pathname = $derived(page.url.pathname.replace(base, '') || '/');
+	// trailingSlash: 'always' のため末尾の / を除いて比べる
+	const pathname = $derived(page.url.pathname.replace(base, '').replace(/(.)\/$/, '$1') || '/');
 
 	// 未エクスポート警告の状態
 	let unexportedCount = $state(0);
@@ -51,7 +52,7 @@
 		}
 	});
 
-	// 年度を選択して仕訳帳に遷移
+	// 年度を選択してホームに遷移（ホームはその年の数字を表示する）
 	function handleYearSelect(year: number) {
 		setSelectedYear(year);
 		if (pathname !== '/') {

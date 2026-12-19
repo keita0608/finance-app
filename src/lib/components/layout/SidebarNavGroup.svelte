@@ -12,10 +12,12 @@
 </script>
 
 <Sidebar.Group>
-	<Sidebar.GroupLabel>
-		<group.icon class="size-4" />
-		{group.label}
-	</Sidebar.GroupLabel>
+	{#if group.label}
+		<Sidebar.GroupLabel>
+			<group.icon class="size-4" />
+			{group.label}
+		</Sidebar.GroupLabel>
+	{/if}
 	<Sidebar.GroupContent>
 		<Sidebar.Menu>
 			{#each group.items as item (item.href)}

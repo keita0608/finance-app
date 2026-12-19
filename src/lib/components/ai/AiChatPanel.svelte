@@ -24,9 +24,17 @@
 		journals?: JournalEntry[];
 		oncreatejournal: (suggestion: SuggestedJournal) => Promise<void>;
 		open?: boolean;
+		/** 入力欄に最初から入れておく文（ホームの仕訳入力から渡される） */
+		draft?: string;
 	}
 
-	let { accounts, journals = [], oncreatejournal, open = $bindable(false) }: Props = $props();
+	let {
+		accounts,
+		journals = [],
+		oncreatejournal,
+		open = $bindable(false),
+		draft = ''
+	}: Props = $props();
 
 	// チャット履歴の保存キーと上限
 	const HISTORY_KEY = 'aiChatHistory';
@@ -43,6 +51,11 @@
 	let messages = $state<ChatMessage[]>([]);
 	let scrollRef = $state<HTMLDivElement | null>(null);
 	let abortController: AbortController | null = null;
+
+	// ホームから渡された文を入力欄に入れる（送信は本人が確認してから）
+	$effect(() => {
+		if (draft) input = draft;
+	});
 
 	function persistMessages() {
 		try {
