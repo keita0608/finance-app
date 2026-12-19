@@ -5,7 +5,8 @@
  * 各ツールが正しくデータを返すか、バリデーションが機能するかをテスト。
  */
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
-import { db, initializeDatabase, addJournal, getJournalsByYear } from '$lib/db';
+import { initializeDatabase, addJournal, getJournalsByYear } from '$lib/db';
+import { clearAllTables } from '$lib/db/test-helpers';
 import { webmcpTools } from './tools';
 import type { JournalEntry } from '$lib/types';
 
@@ -55,15 +56,6 @@ function createTestJournal(overrides: Partial<JournalEntry> = {}): Omit<JournalE
 		updatedAt: new Date().toISOString(),
 		...overrides
 	};
-}
-
-/** 全テーブルをクリア */
-async function clearAllTables() {
-	await db.accounts.clear();
-	await db.journals.clear();
-	await db.vendors.clear();
-	await db.settings.clear();
-	await db.invoices.clear();
 }
 
 // -------------------------------------------------------------------------

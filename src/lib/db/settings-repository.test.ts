@@ -13,7 +13,7 @@ import {
 	restoreAllSettings,
 	getAllSettingsForExport
 } from './index';
-import { clearAllTables } from './test-helpers';
+import { clearAllTables, testDb } from './test-helpers';
 import type { SettingsValueMap } from '$lib/types';
 
 describe('Settings Repository', () => {
@@ -212,8 +212,7 @@ describe('Settings Repository', () => {
 
 		it('不正な値の場合はデフォルト値 indexeddb を返す', async () => {
 			// 直接 database に不正な値を設定（テスト用）
-			const { db } = await import('./database');
-			await db.settings.put({
+			await testDb.settings.put({
 				key: 'storageMode',
 				value: 'invalid_mode' as never,
 				updatedAt: new Date().toISOString()

@@ -15,7 +15,7 @@ import {
 	getImportPreview,
 	deleteYearData
 } from './index';
-import { clearAllTables } from './test-helpers';
+import { clearAllTables, testDb } from './test-helpers';
 
 // テスト用のデフォルト設定
 const testSettings = {
@@ -84,6 +84,14 @@ describe('添付ファイル', () => {
 			expect(suggestDocumentType('liability', '2006')).toBe('receipt');
 			// 他の負債は請求書（受領）
 			expect(suggestDocumentType('liability', '2001')).toBe('bill');
+		});
+
+		it('借方が売掛金の場合は請求書（発行）を提案', () => {
+			// 売掛金（1005）が借方 → 自社発行の請求書に基づく売上計上
+			expect(suggestDocumentType('asset', '1005')).toBe('invoice');
+			// 他の資産は請求書（受領）のまま
+			expect(suggestDocumentType('asset', '1001')).toBe('bill'); // 現金
+			expect(suggestDocumentType('asset', '1003')).toBe('bill'); // 普通預金
 		});
 	});
 });
@@ -658,8 +666,7 @@ describe('インポート/エクスポート', () => {
 			expect(result.vendorsImported).toBe(1);
 
 			// 勘定科目がインポートされていることを確認
-			const { db } = await import('./index');
-			const account = await db.accounts.get('5200');
+			const account = await testDb.accounts.get('5200');
 			expect(account).toBeDefined();
 			expect(account?.name).toBe('カスタム科目');
 
@@ -778,8 +785,7 @@ describe('インポート/エクスポート', () => {
 			expect(result.fixedAssetsImported).toBe(1);
 
 			// DBに保存されていることを確認
-			const { db } = await import('./index');
-			const asset = await db.fixedAssets.get('fa-1');
+			const asset = await testDb.fixedAssets.get('fa-1');
 			expect(asset).toBeDefined();
 			expect(asset?.name).toBe('ノートPC');
 			expect(asset?.acquisitionCost).toBe(250000);
@@ -787,8 +793,7 @@ describe('インポート/エクスポート', () => {
 
 		it('請求書をマージモードでインポートできる', async () => {
 			// 取引先を先に追加
-			const { db } = await import('./index');
-			await db.vendors.add({
+			await testDb.vendors.add({
 				id: 'vendor-1',
 				name: 'クライアントA',
 				createdAt: '2024-01-01T00:00:00.000Z',
@@ -842,7 +847,7 @@ describe('インポート/エクスポート', () => {
 			expect(result.success).toBe(true);
 			expect(result.invoicesImported).toBe(1);
 
-			const invoice = await db.invoices.get('inv-1');
+			const invoice = await testDb.invoices.get('inv-1');
 			expect(invoice).toBeDefined();
 			expect(invoice?.invoiceNumber).toBe('INV-2024-0001');
 			expect(invoice?.total).toBe(110000);
@@ -870,11 +875,10 @@ describe('インポート/エクスポート', () => {
 			expect(result.settingsRestored).toBe(true);
 
 			// 設定が復元されていることを確認
-			const { db } = await import('./index');
-			const blobRetention = await db.settings.get('blobRetentionDays');
+			const blobRetention = await testDb.settings.get('blobRetentionDays');
 			expect(blobRetention?.value).toBe(60);
 
-			const autoPurge = await db.settings.get('autoPurgeBlobAfterExport');
+			const autoPurge = await testDb.settings.get('autoPurgeBlobAfterExport');
 			expect(autoPurge?.value).toBe(false);
 		});
 

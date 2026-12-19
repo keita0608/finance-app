@@ -3,7 +3,6 @@
  */
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import {
-	db,
 	initializeDatabase,
 	getAccountsByType,
 	addAccount,
@@ -15,7 +14,7 @@ import {
 	countJournalLinesByAccountCode,
 	updateTaxCategoryByAccountCode
 } from './index';
-import { clearAllTables } from './test-helpers';
+import { clearAllTables, testDb } from './test-helpers';
 
 describe('勘定科目管理', () => {
 	beforeEach(async () => {
@@ -49,7 +48,7 @@ describe('勘定科目管理', () => {
 
 			expect(code).toBe('5101');
 
-			const account = await db.accounts.get('5101');
+			const account = await testDb.accounts.get('5101');
 			expect(account).toBeDefined();
 			expect(account?.name).toBe('テスト科目');
 			expect(account?.isSystem).toBe(false);
@@ -66,7 +65,7 @@ describe('勘定科目管理', () => {
 
 			await updateAccount('5101', { name: '新しい名前' });
 
-			const updated = await db.accounts.get('5101');
+			const updated = await testDb.accounts.get('5101');
 			expect(updated?.name).toBe('新しい名前');
 		});
 	});
@@ -81,7 +80,7 @@ describe('勘定科目管理', () => {
 
 			await deleteAccount('5101');
 
-			const deleted = await db.accounts.get('5101');
+			const deleted = await testDb.accounts.get('5101');
 			expect(deleted).toBeUndefined();
 		});
 
@@ -93,7 +92,7 @@ describe('勘定科目管理', () => {
 	describe('isAccountInUse', () => {
 		it('使用中の科目を判定できる', async () => {
 			// 仕訳で科目を使用
-			await db.journals.add({
+			await testDb.journals.add({
 				id: 'test-journal',
 				date: '2024-01-15',
 				lines: [
@@ -141,7 +140,7 @@ describe('勘定科目管理', () => {
 	describe('countJournalLinesByAccountCode', () => {
 		it('勘定科目を使用している仕訳行の件数を取得できる', async () => {
 			// 仕訳を2件追加（5006を3回使用）
-			await db.journals.add({
+			await testDb.journals.add({
 				id: 'journal-1',
 				date: '2024-01-15',
 				lines: [
@@ -155,7 +154,7 @@ describe('勘定科目管理', () => {
 				createdAt: new Date().toISOString(),
 				updatedAt: new Date().toISOString()
 			});
-			await db.journals.add({
+			await testDb.journals.add({
 				id: 'journal-2',
 				date: '2024-01-16',
 				lines: [
@@ -182,7 +181,7 @@ describe('勘定科目管理', () => {
 	describe('updateTaxCategoryByAccountCode', () => {
 		it('指定した勘定科目の消費税区分を一括更新できる', async () => {
 			// 仕訳を追加
-			await db.journals.add({
+			await testDb.journals.add({
 				id: 'journal-1',
 				date: '2024-01-15',
 				lines: [
@@ -196,7 +195,7 @@ describe('勘定科目管理', () => {
 				createdAt: new Date().toISOString(),
 				updatedAt: new Date().toISOString()
 			});
-			await db.journals.add({
+			await testDb.journals.add({
 				id: 'journal-2',
 				date: '2024-01-16',
 				lines: [
@@ -216,8 +215,8 @@ describe('勘定科目管理', () => {
 			expect(updatedCount).toBe(2);
 
 			// 更新されていることを確認
-			const journal1 = await db.journals.get('journal-1');
-			const journal2 = await db.journals.get('journal-2');
+			const journal1 = await testDb.journals.get('journal-1');
+			const journal2 = await testDb.journals.get('journal-2');
 
 			expect(journal1?.lines[0].taxCategory).toBe('purchase_8');
 			expect(journal1?.lines[1].taxCategory).toBe('na'); // 1002は変更されない
@@ -227,7 +226,7 @@ describe('勘定科目管理', () => {
 		});
 
 		it('同じ消費税区分の場合は更新しない', async () => {
-			await db.journals.add({
+			await testDb.journals.add({
 				id: 'journal-1',
 				date: '2024-01-15',
 				lines: [

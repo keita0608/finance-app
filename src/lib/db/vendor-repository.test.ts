@@ -2,8 +2,8 @@
  * 取引先管理のテスト（基本 + 拡張機能）
  */
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
-import { db, initializeDatabase, searchVendors, addInvoice, getVendorById } from './index';
-import { clearAllTables } from './test-helpers';
+import { initializeDatabase, searchVendors, addInvoice, getVendorById } from './index';
+import { clearAllTables, putDocs } from './test-helpers';
 
 describe('取引先管理', () => {
 	beforeEach(async () => {
@@ -16,7 +16,7 @@ describe('取引先管理', () => {
 
 	describe('searchVendors', () => {
 		it('部分一致で検索できる', async () => {
-			await db.vendors.bulkAdd([
+			await putDocs('vendors', [
 				{ id: '1', name: 'Amazon', createdAt: new Date().toISOString() },
 				{ id: '2', name: 'Apple', createdAt: new Date().toISOString() },
 				{ id: '3', name: 'Google', createdAt: new Date().toISOString() }
@@ -29,7 +29,7 @@ describe('取引先管理', () => {
 		});
 
 		it('大文字小文字を区別しない', async () => {
-			await db.vendors.add({ id: '1', name: 'Amazon', createdAt: new Date().toISOString() });
+			await putDocs('vendors', [{ id: '1', name: 'Amazon', createdAt: new Date().toISOString() }]);
 
 			const results = await searchVendors('amazon');
 			expect(results).toHaveLength(1);
@@ -37,7 +37,7 @@ describe('取引先管理', () => {
 		});
 
 		it('空クエリは全件返す', async () => {
-			await db.vendors.bulkAdd([
+			await putDocs('vendors', [
 				{ id: '1', name: 'A', createdAt: new Date().toISOString() },
 				{ id: '2', name: 'B', createdAt: new Date().toISOString() }
 			]);
@@ -171,20 +171,22 @@ describe('取引先管理（拡張）', () => {
 			const vendorId = await addVendorWithDetails({ name: 'JournalTestCorp' });
 
 			// 仕訳で取引先を使用（取引先名で参照）
-			await db.journals.add({
-				id: 'test-journal-vendor',
-				date: '2026-01-15',
-				lines: [
-					{ id: '1', type: 'debit', accountCode: '5006', amount: 1000 },
-					{ id: '2', type: 'credit', accountCode: '1002', amount: 1000 }
-				],
-				vendor: 'JournalTestCorp',
-				description: 'テスト',
-				evidenceStatus: 'none',
-				attachments: [],
-				createdAt: new Date().toISOString(),
-				updatedAt: new Date().toISOString()
-			});
+			await putDocs('journals', [
+				{
+					id: 'test-journal-vendor',
+					date: '2026-01-15',
+					lines: [
+						{ id: '1', type: 'debit', accountCode: '5006', amount: 1000 },
+						{ id: '2', type: 'credit', accountCode: '1002', amount: 1000 }
+					],
+					vendor: 'JournalTestCorp',
+					description: 'テスト',
+					evidenceStatus: 'none',
+					attachments: [],
+					createdAt: new Date().toISOString(),
+					updatedAt: new Date().toISOString()
+				}
+			]);
 
 			const inUse = await isVendorInUseByJournal(vendorId);
 			expect(inUse).toBe(true);
@@ -238,27 +240,31 @@ describe('取引先管理（拡張）', () => {
 			const { deleteVendor } = await import('./index');
 
 			// 仕訳で取引先を使用（取引先名で参照）
-			await db.vendors.add({
-				id: 'vendor-test',
-				name: 'TestCorp',
-				createdAt: new Date().toISOString(),
-				updatedAt: new Date().toISOString()
-			});
+			await putDocs('vendors', [
+				{
+					id: 'vendor-test',
+					name: 'TestCorp',
+					createdAt: new Date().toISOString(),
+					updatedAt: new Date().toISOString()
+				}
+			]);
 
-			await db.journals.add({
-				id: 'test-journal',
-				date: '2026-01-15',
-				lines: [
-					{ id: '1', type: 'debit', accountCode: '5006', amount: 1000 },
-					{ id: '2', type: 'credit', accountCode: '1002', amount: 1000 }
-				],
-				vendor: 'TestCorp',
-				description: 'テスト',
-				evidenceStatus: 'none',
-				attachments: [],
-				createdAt: new Date().toISOString(),
-				updatedAt: new Date().toISOString()
-			});
+			await putDocs('journals', [
+				{
+					id: 'test-journal',
+					date: '2026-01-15',
+					lines: [
+						{ id: '1', type: 'debit', accountCode: '5006', amount: 1000 },
+						{ id: '2', type: 'credit', accountCode: '1002', amount: 1000 }
+					],
+					vendor: 'TestCorp',
+					description: 'テスト',
+					evidenceStatus: 'none',
+					attachments: [],
+					createdAt: new Date().toISOString(),
+					updatedAt: new Date().toISOString()
+				}
+			]);
 
 			await expect(deleteVendor('vendor-test')).rejects.toThrow(
 				'この取引先は仕訳で使用されているため削除できません'
