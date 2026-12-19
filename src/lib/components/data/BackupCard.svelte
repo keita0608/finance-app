@@ -22,6 +22,7 @@
 		setStorageModeForYear,
 		type FullRestoreResult
 	} from '$lib/db';
+	import { getAllSalaryYears } from '$lib/db/salary-repository';
 	import { setAvailableYears } from '$lib/stores/fiscalYear.svelte.js';
 	import type { BackupData, StorageType } from '$lib/types';
 	import { downloadZip, exportBackupToZip, type ZipExportProgress } from '$lib/utils/zip-export';
@@ -93,6 +94,7 @@
 		fixedAssetCount: number;
 		accountCount: number;
 		vendorCount: number;
+		salaryYearCount: number;
 	} | null>(null);
 
 	$effect(() => {
@@ -102,12 +104,13 @@
 	});
 
 	async function loadSummary() {
-		const [journals, accounts, vendors, fixedAssets, invoices] = await Promise.all([
+		const [journals, accounts, vendors, fixedAssets, invoices, salary] = await Promise.all([
 			getAllJournals(),
 			getAllAccounts(),
 			getAllVendors(),
 			getAllFixedAssets(),
-			getAllInvoices()
+			getAllInvoices(),
+			getAllSalaryYears()
 		]);
 		const attachmentCount = journals.reduce((sum, j) => sum + j.attachments.length, 0);
 		totalSummary = {
@@ -116,7 +119,8 @@
 			invoiceCount: invoices.length,
 			fixedAssetCount: fixedAssets.length,
 			accountCount: accounts.length,
-			vendorCount: vendors.length
+			vendorCount: vendors.length,
+			salaryYearCount: salary.length
 		};
 	}
 
@@ -130,14 +134,16 @@
 		zipProgress = null;
 
 		try {
-			const [journals, accounts, vendors, fixedAssets, invoices, allSettings] = await Promise.all([
-				getAllJournals(),
-				getAllAccounts(),
-				getAllVendors(),
-				getAllFixedAssets(),
-				getAllInvoices(),
-				getAllSettingsForExport()
-			]);
+			const [journals, accounts, vendors, fixedAssets, invoices, salary, allSettings] =
+				await Promise.all([
+					getAllJournals(),
+					getAllAccounts(),
+					getAllVendors(),
+					getAllFixedAssets(),
+					getAllInvoices(),
+					getAllSalaryYears(),
+					getAllSettingsForExport()
+				]);
 
 			const backupData: BackupData = {
 				type: 'backup',
@@ -148,6 +154,7 @@
 				vendors,
 				fixedAssets,
 				invoices,
+				salary,
 				allSettings
 			};
 
@@ -442,6 +449,12 @@
 									<p class="font-semibold">{totalSummary.fixedAssetCount}件</p>
 								</div>
 							{/if}
+							{#if totalSummary.salaryYearCount > 0}
+								<div>
+									<p class="text-muted-foreground">本業の給与</p>
+									<p class="font-semibold">{totalSummary.salaryYearCount}年分</p>
+								</div>
+							{/if}
 						</div>
 					{/if}
 
@@ -581,6 +594,16 @@
 								<p class="font-semibold">{backupPreview.fixedAssetCount}件</p>
 							</div>
 						{/if}
+						<div>
+							<p class="text-muted-foreground">本業の給与</p>
+							<p class="font-semibold">
+								{#if backupPreview.salaryYearCount === null}
+									含まれていません
+								{:else}
+									{backupPreview.salaryYearCount}年分
+								{/if}
+							</p>
+						</div>
 					</div>
 
 					{#if zipImportBlobs.size > 0}
@@ -719,7 +742,18 @@
 								<p class="text-muted-foreground">取引先</p>
 								<p class="font-semibold">{importResult.vendorsRestored}件</p>
 							</div>
+							{#if importResult.salaryYearsRestored !== null}
+								<div>
+									<p class="text-muted-foreground">本業の給与</p>
+									<p class="font-semibold">{importResult.salaryYearsRestored}年分</p>
+								</div>
+							{/if}
 						</div>
+						{#if importResult.salaryYearsRestored === null}
+							<p class="text-sm text-muted-foreground">
+								このバックアップには本業の給与が入っていないため、今の給与明細はそのまま残しています。
+							</p>
+						{/if}
 						{#if blobRestoreResult}
 							<div class="mt-4 border-t pt-4">
 								<div class="flex items-center gap-2 text-sm">
