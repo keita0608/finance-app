@@ -39,7 +39,7 @@ function uiErr(message: string): ToolExecutionResult {
 // =============================================================================
 
 const PAGE_PATHS: Record<string, string> = {
-	journal: '/',
+	journal: '/journal',
 	ledger: '/ledger',
 	'trial-balance': '/trial-balance',
 	'profit-loss': '/profit-loss',
@@ -182,7 +182,7 @@ const openJournalEditorTool: WebMCPToolDefinition = {
 			const creditLines = optionalArray<PrefillJournalLine>(input, 'creditLines');
 
 			// 仕訳帳ページへのナビゲーション（別ページにいる場合）
-			dispatchUICommand({ type: 'navigate_to', data: { path: '/' } });
+			dispatchUICommand({ type: 'navigate_to', data: { path: '/journal' } });
 
 			// 少し遅延させてからエディタコマンドを発行（ナビゲーション完了を待つ）
 			await new Promise((resolve) => setTimeout(resolve, 100));
@@ -246,7 +246,7 @@ const setSearchQueryTool: WebMCPToolDefinition = {
 			if (!query) return uiErr('query は必須です');
 
 			// 仕訳帳ページへのナビゲーション（別ページにいる場合）
-			dispatchUICommand({ type: 'navigate_to', data: { path: '/' } });
+			dispatchUICommand({ type: 'navigate_to', data: { path: '/journal' } });
 
 			await new Promise((resolve) => setTimeout(resolve, 100));
 
@@ -289,7 +289,7 @@ const confirmDeleteJournalTool: WebMCPToolDefinition = {
 			if (!id) return uiErr('id は必須です');
 
 			// 仕訳帳ページへのナビゲーション（別ページにいる場合）
-			dispatchUICommand({ type: 'navigate_to', data: { path: '/' } });
+			dispatchUICommand({ type: 'navigate_to', data: { path: '/journal' } });
 
 			await new Promise((resolve) => setTimeout(resolve, 100));
 

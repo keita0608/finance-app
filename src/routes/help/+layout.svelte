@@ -10,6 +10,7 @@
 		BookText,
 		Scale,
 		FileText,
+		House,
 		Receipt,
 		Paperclip,
 		FolderCog,
@@ -49,6 +50,7 @@
 
 	const navItems = [
 		{ href: `${base}/help/getting-started`, label: 'はじめに', icon: BookOpen },
+		{ href: `${base}/help/home`, label: 'ホームと本業の給与', icon: House },
 		{ href: `${base}/help/journal`, label: '仕訳入力', icon: FileText },
 		{ href: `${base}/help/ledger`, label: '総勘定元帳', icon: BookText },
 		{ href: `${base}/help/trial-balance`, label: '試算表', icon: Scale },

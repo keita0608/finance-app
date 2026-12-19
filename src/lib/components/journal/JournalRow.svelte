@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { needsEvidence as journalNeedsEvidence } from '$lib/utils/home-stats';
 	import {
 		generateAttachmentName,
 		getSuppressRenameConfirm,
@@ -78,15 +79,7 @@
 
 	// 証憑未添付の警告（経費仕訳なのに証跡ステータスが「なし」）
 	// 証憑不要科目（公共交通機関など evidenceOptional）は対象外
-	const needsEvidence = $derived(
-		journal.evidenceStatus === 'none' &&
-			journal.attachments.length === 0 &&
-			journal.lines.some((l) => {
-				if (l.type !== 'debit' || l.amount <= 0) return false;
-				const account = accounts.find((a) => a.code === l.accountCode);
-				return account?.type === 'expense' && !account.evidenceOptional;
-			})
-	);
+	const needsEvidence = $derived(journalNeedsEvidence(journal, accounts));
 
 	// 家事按分の状態
 	const businessRatioTarget = $derived(getBusinessRatioTargetLine(journal.lines, accounts));

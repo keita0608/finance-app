@@ -208,6 +208,13 @@ describe('filterJournals', () => {
 		const result = filterJournals(mockJournals, criteria);
 		expect(result).toHaveLength(3);
 	});
+
+	it('「証憑なし」で証憑のない経費だけに絞り込める', () => {
+		const criteria = parseSearchQuery('証憑なし', mockAccounts);
+		expect(criteria.missingEvidenceCodes).toEqual(['5001', '5002']);
+		expect(criteria.text).toEqual([]);
+		expect(filterJournals(mockJournals, criteria).map((j) => j.id)).toEqual(['3']);
+	});
 });
 
 describe('isEmptyQuery', () => {

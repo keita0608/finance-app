@@ -266,7 +266,8 @@ export type SettingsKey =
 	| 'inventoryEnd'
 	| 'dismissedUpgradeNotice'
 	| 'aiSettings'
-	| 'journalNamingRules';
+	| 'journalNamingRules'
+	| 'homeTodoDone';
 
 /**
  * AIアシスタント設定
@@ -298,6 +299,8 @@ export type SettingsValueMap = {
 	aiSettings: AiSettings;
 	/** 仕訳ルール（摘要の命名規則。AIアシスタントが従う） */
 	journalNamingRules: string;
+	/** ホームの「やること」で済みにした項目（年 → 項目ID） */
+	homeTodoDone: Record<string, string[]>;
 };
 
 export interface Settings {

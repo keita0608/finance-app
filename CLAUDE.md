@@ -66,7 +66,9 @@ Svelte MCP server を利用可能。Svelte 5 と SvelteKit のドキュメント
 ## サイトマップ
 
 ```
-/                           # 仕訳帳（ホーム）
+/                           # ホーム（ダッシュボード）
+├── /salary                 # 本業の給与（給与明細の入力・グラフ）
+├── /journal                # 仕訳帳
 ├── /ledger                 # 総勘定元帳
 ├── /trial-balance          # 試算表
 ├── /profit-loss            # 損益計算書
@@ -85,6 +87,7 @@ Svelte MCP server を利用可能。Svelte 5 と SvelteKit のドキュメント
 ├── /export                 # エクスポート（レガシー）
 └── /help                   # ヘルプ トップ
     ├── /getting-started    # はじめに
+    ├── /home               # ホームと本業の給与
     ├── /journal            # 仕訳入力
     ├── /ledger             # 総勘定元帳
     ├── /trial-balance      # 試算表
