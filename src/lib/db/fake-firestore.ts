@@ -114,8 +114,16 @@ export function doc(parent: unknown, ...segments: string[]): DocRef {
 
 // ==================== 値の複製 ====================
 
+/** deleteField() の目印。updateDoc / setDoc(merge) でそのフィールドを消す */
+const DELETE_FIELD = Symbol('deleteField');
+
+export function deleteField(): unknown {
+	return DELETE_FIELD;
+}
+
 /** undefined を取り除きながら複製する（ignoreUndefinedProperties: true と同じ） */
 function cloneForWrite(value: unknown): unknown {
+	if (value === DELETE_FIELD) return value;
 	if (Array.isArray(value)) return value.map((v) => (v === undefined ? null : cloneForWrite(v)));
 	if (value instanceof Date) return new Date(value.getTime());
 	if (value && typeof value === 'object') {
@@ -276,11 +284,10 @@ export async function getDocs(target: CollectionRef | Query): Promise<QuerySnaps
 
 function applySet(ref: DocRef, data: Data, options?: { merge?: boolean }): void {
 	const value = cloneForWrite(data) as Data;
-	if (options?.merge && store.has(ref.path)) {
-		store.set(ref.path, { ...(store.get(ref.path) as Data), ...value });
-	} else {
-		store.set(ref.path, value);
-	}
+	const merged: Data =
+		options?.merge && store.has(ref.path) ? { ...(store.get(ref.path) as Data), ...value } : value;
+	for (const [k, v] of Object.entries(merged)) if (v === DELETE_FIELD) delete merged[k];
+	store.set(ref.path, merged);
 }
 
 function applyUpdate(ref: DocRef, data: Data): void {
@@ -296,7 +303,8 @@ function applyUpdate(ref: DocRef, data: Data): void {
 			if (!cur[k] || typeof cur[k] !== 'object') cur[k] = {};
 			cur = cur[k] as Data;
 		}
-		cur[keys[keys.length - 1]] = v;
+		if (v === DELETE_FIELD) delete cur[keys[keys.length - 1]];
+		else cur[keys[keys.length - 1]] = v;
 	}
 	store.set(ref.path, next);
 }
