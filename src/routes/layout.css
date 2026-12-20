@@ -31,6 +31,8 @@
 	--chart-4: #9a7a1e;
 	--chart-5: #b4637a;
 	--chart-grid: #ebe5df;
+	/* 仕訳帳の右の入力パネルの幅（広い画面で画面の1/3、最大40rem） */
+	--input-panel-width: min(33.333vw, 40rem);
 	--sidebar: #f4ede8;
 	--sidebar-foreground: #575279;
 	--sidebar-primary: #286983;
