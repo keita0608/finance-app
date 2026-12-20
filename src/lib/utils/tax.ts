@@ -188,9 +188,11 @@ export interface TaxSummary {
 	purchase8TaxIncluded: number;
 	purchase8TaxExcluded: number;
 	purchase8Tax: number;
-	// 非課税・不課税
+	// 非課税・免税・不課税
 	exemptSales: number;
 	exemptPurchase: number;
+	taxFreeSales: number;
+	taxFreePurchase: number;
 	outOfScopeSales: number;
 	outOfScopePurchase: number;
 	// 合計
@@ -203,7 +205,7 @@ export interface TaxSummary {
  * 仕訳行から税率別の消費税集計を作成する（割戻し計算方式）。
  *
  * 処理の流れ:
- * 1. 税込合計を税区分ごとに集計（sales_10, sales_8, purchase_10, purchase_8, exempt, out_of_scope）
+ * 1. 税込合計を税区分ごとに集計（sales_10, sales_8, purchase_10, purchase_8, exempt, tax_free, out_of_scope）
  * 2. 税込合計から税抜金額・税額を一括で割戻し計算
  *
  * この方式は、行ごとに個別計算して合算する積上げ方式と比べて
@@ -230,6 +232,8 @@ export function calculateTaxSummary(lines: JournalLine[]): TaxSummary {
 		purchase8Tax: 0,
 		exemptSales: 0,
 		exemptPurchase: 0,
+		taxFreeSales: 0,
+		taxFreePurchase: 0,
 		outOfScopeSales: 0,
 		outOfScopePurchase: 0,
 		totalSalesTax: 0,
@@ -261,6 +265,13 @@ export function calculateTaxSummary(lines: JournalLine[]): TaxSummary {
 					summary.exemptSales += amount;
 				} else {
 					summary.exemptPurchase += amount;
+				}
+				break;
+			case 'tax_free':
+				if (line.type === 'credit') {
+					summary.taxFreeSales += amount;
+				} else {
+					summary.taxFreePurchase += amount;
 				}
 				break;
 			case 'out_of_scope':

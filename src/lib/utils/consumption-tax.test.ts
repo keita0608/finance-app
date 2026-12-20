@@ -216,7 +216,8 @@ describe('consumption-tax', () => {
 			expect(csv).toContain('【課税売上】');
 			expect(csv).toContain('【課税仕入】');
 			expect(csv).toContain('【納付税額】');
-			expect(csv).toContain('【参考：非課税・不課税】');
+			expect(csv).toContain('【参考：非課税・免税・不課税】');
+			expect(csv).toContain('免税仕入,');
 		});
 
 		it('ヘッダー行が含まれる', () => {

@@ -289,6 +289,20 @@ describe('calculateTaxSummary', () => {
 		expect(summary.totalPurchaseTax).toBe(0);
 	});
 
+	it('免税（国際線の運賃など）の集計', () => {
+		const lines: JournalLine[] = [
+			createLine('credit', 30000, 'tax_free'), // 免税売上（輸出）
+			createLine('debit', 98421, 'tax_free') // 免税仕入（国際線）
+		];
+
+		const summary = calculateTaxSummary(lines);
+
+		expect(summary.taxFreeSales).toBe(30000);
+		expect(summary.taxFreePurchase).toBe(98421);
+		expect(summary.exemptPurchase).toBe(0);
+		expect(summary.totalPurchaseTax).toBe(0);
+	});
+
 	it('taxCategoryがundefinedの行はスキップ', () => {
 		const lines: JournalLine[] = [
 			{

@@ -31,7 +31,7 @@
 		},
 		{
 			label: 'その他',
-			categories: ['exempt', 'out_of_scope', 'na']
+			categories: ['exempt', 'tax_free', 'out_of_scope', 'na']
 		}
 	];
 

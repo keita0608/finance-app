@@ -76,6 +76,8 @@ export function generateConsumptionTax(
 		exemptSales: summary.exemptSales,
 		outOfScopeSales: summary.outOfScopeSales,
 		exemptPurchases: summary.exemptPurchase,
+		taxFreeSales: summary.taxFreeSales,
+		taxFreePurchases: summary.taxFreePurchase,
 		outOfScopePurchases: summary.outOfScopePurchase
 	};
 }
@@ -133,11 +135,13 @@ export function consumptionTaxToCsv(data: ConsumptionTaxData): string {
 	lines.push(`納付すべき消費税額,,${data.netTaxPayable}`);
 	lines.push('');
 
-	// 非課税・不課税（参考）
-	lines.push('【参考：非課税・不課税】');
+	// 非課税・免税・不課税（参考）
+	lines.push('【参考：非課税・免税・不課税】');
 	lines.push(`非課税売上,${data.exemptSales},`);
+	lines.push(`免税売上,${data.taxFreeSales},`);
 	lines.push(`不課税売上,${data.outOfScopeSales},`);
 	lines.push(`非課税仕入,${data.exemptPurchases},`);
+	lines.push(`免税仕入,${data.taxFreePurchases},`);
 	lines.push(`不課税仕入,${data.outOfScopePurchases},`);
 
 	return lines.join('\n');

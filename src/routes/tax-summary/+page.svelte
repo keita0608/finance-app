@@ -356,11 +356,11 @@
 			</Card.Content>
 		</Card.Root>
 
-		<!-- 非課税・不課税（参考） -->
-		{#if taxData.exemptSales > 0 || taxData.outOfScopeSales > 0 || taxData.exemptPurchases > 0 || taxData.outOfScopePurchases > 0}
+		<!-- 非課税・免税・不課税（参考） -->
+		{#if taxData.exemptSales > 0 || taxData.taxFreeSales > 0 || taxData.outOfScopeSales > 0 || taxData.exemptPurchases > 0 || taxData.taxFreePurchases > 0 || taxData.outOfScopePurchases > 0}
 			<Card.Root>
 				<Card.Header>
-					<Card.Title class="text-base">参考：非課税・不課税取引</Card.Title>
+					<Card.Title class="text-base">参考：非課税・免税・不課税取引</Card.Title>
 				</Card.Header>
 				<Card.Content class="p-0">
 					<Table.Root>
@@ -380,6 +380,17 @@
 									</Table.Cell>
 									<Table.Cell class="text-right font-mono">
 										{taxData.exemptPurchases > 0 ? taxData.exemptPurchases.toLocaleString() : '-'}
+									</Table.Cell>
+								</Table.Row>
+							{/if}
+							{#if taxData.taxFreeSales > 0 || taxData.taxFreePurchases > 0}
+								<Table.Row>
+									<Table.Cell>免税</Table.Cell>
+									<Table.Cell class="text-right font-mono">
+										{taxData.taxFreeSales > 0 ? taxData.taxFreeSales.toLocaleString() : '-'}
+									</Table.Cell>
+									<Table.Cell class="text-right font-mono">
+										{taxData.taxFreePurchases > 0 ? taxData.taxFreePurchases.toLocaleString() : '-'}
 									</Table.Cell>
 								</Table.Row>
 							{/if}

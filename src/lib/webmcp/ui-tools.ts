@@ -142,7 +142,7 @@ const openJournalEditorTool: WebMCPToolDefinition = {
 		'3001=事業主貸, 4001=売上高, 5003=消耗品費, 5005=旅費交通費, 5018=情報処理費',
 		'',
 		'消費税区分: purchase_10(課仕10%), purchase_8(課仕8%), sales_10(課売10%),',
-		'sales_8(課売8%), exempt(非課税), out_of_scope(不課税), na(対象外)'
+		'sales_8(課売8%), exempt(非課税), tax_free(免税), out_of_scope(不課税), na(対象外)'
 	].join('\n'),
 	inputSchema: {
 		type: 'object',
