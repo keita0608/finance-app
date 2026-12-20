@@ -4,20 +4,18 @@
 	import { page } from '$app/state';
 	import { base } from '$app/paths';
 	import ThemeToggle from '$lib/components/ThemeToggle.svelte';
+	import { navGroups } from './sidebar-nav';
 
-	// ページタイトルのマッピング
+	// ページタイトル：サイドバーの項目名を使う（サイドバーに無いページだけ個別に指定）
 	const pageTitles: Record<string, string> = {
-		'/': 'ホーム',
-		'/journal': '仕訳帳',
-		'/salary': '本業の給与',
-		'/accounts': '勘定科目',
-		'/settings': '設定',
-		'/data': 'データ管理'
+		...Object.fromEntries(navGroups.flatMap((g) => g.items.map((i) => [i.href, i.label]))),
+		'/invoice': '請求書一覧'
 	};
 
 	function getTitle(pathname: string): string {
 		if (pageTitles[pathname]) return pageTitles[pathname];
 		if (pathname.startsWith('/help')) return 'ヘルプ';
+		if (pathname.startsWith('/invoice/')) return '請求書';
 		return '電子仕訳サイト';
 	}
 

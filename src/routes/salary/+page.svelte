@@ -770,7 +770,11 @@
 		color: var(--muted-foreground);
 	}
 	.sg td input {
-		width: 92px;
+		/* セルの幅いっぱいに広げる（固定幅だと広い画面でセルの左に寄り、見出しの月とずれる） */
+		display: block;
+		box-sizing: border-box;
+		width: 100%;
+		min-width: 92px;
 		min-height: 40px;
 		padding: 0 8px;
 		border: 0;
