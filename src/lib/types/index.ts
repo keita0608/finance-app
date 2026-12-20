@@ -267,7 +267,8 @@ export type SettingsKey =
 	| 'dismissedUpgradeNotice'
 	| 'aiSettings'
 	| 'journalNamingRules'
-	| 'homeTodoDone';
+	| 'homeTodoDone'
+	| 'inputRules';
 
 /**
  * AIアシスタント設定
@@ -301,6 +302,8 @@ export type SettingsValueMap = {
 	journalNamingRules: string;
 	/** ホームの「やること」で済みにした項目（年 → 項目ID） */
 	homeTodoDone: Record<string, string[]>;
+	/** ルール入力で自分で追加したルール（AIを使わずに仕訳を作る） */
+	inputRules: import('$lib/utils/rule-input').InputRule[];
 };
 
 export interface Settings {

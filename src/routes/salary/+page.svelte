@@ -2,6 +2,7 @@
 	import { onMount } from 'svelte';
 	import { toast } from 'svelte-sonner';
 	import { Button } from '$lib/components/ui/button/index.js';
+	import { ChevronLeft, ChevronRight } from '@lucide/svelte';
 	import * as Dialog from '$lib/components/ui/dialog/index.js';
 	import {
 		SignedBarChart,
@@ -28,11 +29,15 @@
 	} from '$lib/utils/salary';
 
 	const fiscalYear = useFiscalYear();
-	const year = $derived(fiscalYear.selectedYear);
+	/**
+	 * 表示している年。サイドバーの「年度」に合わせるが、この画面の ◀ ▶ でも切り替えられる
+	 * （サイドバーの年度は仕訳がある年しか出ないため、前の年の給与はここで切り替えて入れる）
+	 */
+	let year = $state(fiscalYear.selectedYear);
+	const thisYear = new Date().getFullYear();
 
 	let data = $state<SalaryYear>(createEmptySalaryYear(new Date().getFullYear()));
 	let others = $state<SalaryYear[]>([]);
-	let loadedYear = $state<number | null>(null);
 	let dirty = $state(false);
 	let saving = $state(false);
 
@@ -42,20 +47,36 @@
 
 	async function load(y: number) {
 		const [d, all] = await Promise.all([getSalaryYear(y), getAllSalaryYears()]);
+		if (y !== year) return; // 読み込み中に別の年へ切り替えた
 		data = d;
 		others = all;
-		loadedYear = y;
 		dirty = false;
 	}
 
 	onMount(() => {
-		load(fiscalYear.selectedYear);
+		load(year);
 	});
 
+	// サイドバーの年度を変えたら、それに合わせる
+	let lastSidebarYear = fiscalYear.selectedYear;
 	$effect(() => {
 		const y = fiscalYear.selectedYear;
-		if (loadedYear !== null && y !== loadedYear) load(y);
+		if (y === lastSidebarYear) return;
+		lastSidebarYear = y;
+		changeYear(y);
 	});
+
+	function changeYear(y: number) {
+		if (y === year) return;
+		if (dirty) {
+			toast.error('保存していない変更があります', {
+				description: '先に「保存」してから年を切り替えてください'
+			});
+			return;
+		}
+		year = y;
+		load(y);
+	}
 
 	async function save() {
 		saving = true;
@@ -300,7 +321,33 @@
 <div class="grid gap-3.5">
 	<div class="flex flex-wrap items-center justify-between gap-2">
 		<div>
-			<h1 class="text-2xl font-bold">本業の給与</h1>
+			<div class="flex items-center gap-2">
+				<h1 class="text-2xl font-bold">本業の給与</h1>
+				<div class="flex items-center rounded-lg border" role="group" aria-label="表示する年">
+					<Button
+						variant="ghost"
+						size="icon"
+						class="size-9"
+						onclick={() => changeYear(year - 1)}
+						aria-label="前の年"
+						title="前の年"
+					>
+						<ChevronLeft class="size-4" />
+					</Button>
+					<span class="min-w-16 text-center font-semibold tabular-nums">{year}年</span>
+					<Button
+						variant="ghost"
+						size="icon"
+						class="size-9"
+						onclick={() => changeYear(year + 1)}
+						disabled={year >= thisYear}
+						aria-label="次の年"
+						title="次の年"
+					>
+						<ChevronRight class="size-4" />
+					</Button>
+				</div>
+			</div>
 			<p class="text-sm text-muted-foreground">
 				{year}年・給与明細の数字を入れると、年収と所得の計算、グラフに使われます
 			</p>
@@ -392,7 +439,8 @@
 			/>
 			{#if yearRows.length <= 1}
 				<p class="text-xs text-muted-foreground">
-					上の「年度」を前の年に切り替えて、その年の給与（または年の合計だけ）を入れると推移が見られます。
+					上の ◀
+					で前の年に切り替えて、その年の給与（または年の合計だけ）を入れると推移が見られます。
 				</p>
 			{/if}
 		</section>
@@ -796,7 +844,11 @@
 		color: var(--muted-foreground);
 	}
 	.sg td input {
-		width: 92px;
+		/* セルの幅いっぱいに広げる（固定幅だと広い画面でセルの左に寄り、見出しの月とずれる） */
+		display: block;
+		box-sizing: border-box;
+		width: 100%;
+		min-width: 92px;
 		min-height: 40px;
 		padding: 0 8px;
 		border: 0;
