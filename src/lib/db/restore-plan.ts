@@ -11,11 +11,18 @@
 import type { Account, BackupData, JournalEntry, Vendor } from '$lib/types';
 import type { FixedAsset } from '$lib/types/blue-return-types';
 import type { Invoice } from '$lib/types/invoice';
+import type { SalaryYear } from '$lib/utils/salary';
 
 /** Firestore の1バッチ上限は500操作。余裕を持たせる */
 export const BATCH_LIMIT = 450;
 
-export type RestoreCollection = 'accounts' | 'vendors' | 'journals' | 'fixed_assets' | 'invoices';
+export type RestoreCollection =
+	| 'accounts'
+	| 'vendors'
+	| 'journals'
+	| 'fixed_assets'
+	| 'invoices'
+	| 'salary';
 
 export interface PlannedDoc {
 	id: string;
@@ -30,8 +37,20 @@ export const RESTORE_ORDER: RestoreCollection[] = [
 	'vendors',
 	'fixed_assets',
 	'invoices',
-	'journals'
+	'journals',
+	'salary'
 ];
+
+/**
+ * このバックアップで復元する（書き込み・不要分の削除をする）コレクション
+ *
+ * 給与明細は後から追加したため、古いバックアップには入っていない。
+ * そのまま復元すると「バックアップに無い＝削除」の扱いで今の給与明細が消えるので、
+ * バックアップに salary が無いときは給与には一切触れない。
+ */
+export function collectionsToRestore(data: BackupData): RestoreCollection[] {
+	return RESTORE_ORDER.filter((name) => name !== 'salary' || Array.isArray(data.salary));
+}
 
 /** 配列を size 件ずつに分割 */
 export function chunk<T>(items: T[], size = BATCH_LIMIT): T[][] {
@@ -173,6 +192,26 @@ export function toInvoiceDoc(invoice: Invoice): Record<string, unknown> {
 	});
 }
 
+export function toSalaryDoc(salary: SalaryYear): Record<string, unknown> {
+	return stripUndefined({
+		year: salary.year,
+		payItems: salary.payItems || [],
+		deductionItems: salary.deductionItems || [],
+		months: salary.months || {},
+		yearTotal: salary.yearTotal,
+		updatedAt: salary.updatedAt
+	});
+}
+
+function requireSalaryYear(year: unknown, index: number): string {
+	if (typeof year !== 'number' || !Number.isInteger(year) || year < 1900 || year > 2999) {
+		throw new Error(
+			`本業の給与の${index + 1}件目の年が正しくありません。バックアップファイルが壊れている可能性があります`
+		);
+	}
+	return String(year);
+}
+
 function requireId(kind: string, id: unknown, index: number): string {
 	if (typeof id !== 'string' || id.trim() === '') {
 		throw new Error(
@@ -209,6 +248,10 @@ export function buildRestorePlan(data: BackupData): RestorePlan {
 		invoices: (Array.isArray(data.invoices) ? data.invoices : []).map((inv, i) => ({
 			id: requireId('請求書', inv.id, i),
 			data: toInvoiceDoc(inv)
+		})),
+		salary: (Array.isArray(data.salary) ? data.salary : []).map((sal, i) => ({
+			id: requireSalaryYear(sal?.year, i),
+			data: toSalaryDoc(sal)
 		}))
 	};
 }

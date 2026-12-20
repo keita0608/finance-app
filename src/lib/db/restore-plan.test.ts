@@ -1,6 +1,24 @@
 import { describe, expect, it } from 'vitest';
 import type { BackupData } from '$lib/types';
-import { buildRestorePlan, chunk, idsToDelete, stripUndefined } from './restore-plan';
+import type { SalaryYear } from '$lib/utils/salary';
+import {
+	buildRestorePlan,
+	chunk,
+	collectionsToRestore,
+	idsToDelete,
+	RESTORE_ORDER,
+	stripUndefined
+} from './restore-plan';
+
+const salaryYear = (over: Partial<SalaryYear> = {}): SalaryYear => ({
+	year: 2026,
+	payItems: [{ name: '基本給' }, { name: '通勤費', nonTaxable: true }],
+	deductionItems: [{ name: '所得税', category: 'tax' }],
+	months: { '1': { 基本給: 100, 通勤費: 10, 所得税: 5 }, B1: { 基本給: 200 } },
+	yearTotal: undefined,
+	updatedAt: '2026-12-19T00:00:00Z',
+	...over
+});
 
 const backup = (over: Partial<BackupData> = {}): BackupData =>
 	({
@@ -93,6 +111,49 @@ describe('buildRestorePlan', () => {
 		const plan = buildRestorePlan(b);
 		expect(plan.fixed_assets).toEqual([]);
 		expect(plan.invoices).toEqual([]);
+	});
+});
+
+describe('給与明細の復元', () => {
+	it('年をドキュメントIDにして、明細をそのまま書き込む', () => {
+		const plan = buildRestorePlan(
+			backup({
+				salary: [
+					salaryYear(),
+					salaryYear({
+						year: 2020,
+						months: {},
+						yearTotal: { pay: 1, nonTaxable: 0, tax: 0, social: 0, other: 0 }
+					})
+				]
+			})
+		);
+		expect(plan.salary.map((d) => d.id)).toEqual(['2026', '2020']);
+		expect(plan.salary[0].data).toMatchObject({
+			year: 2026,
+			months: { '1': { 基本給: 100, 通勤費: 10, 所得税: 5 }, B1: { 基本給: 200 } }
+		});
+		expect(plan.salary[0].data).not.toHaveProperty('yearTotal');
+		expect(plan.salary[1].data).toMatchObject({ yearTotal: { pay: 1 } });
+		for (const d of plan.salary) expect(hasUndefined(d.data)).toBe(false);
+	});
+
+	it('年が正しくなければ例外（書き込み前に中断できる）', () => {
+		const b = backup({ salary: [salaryYear({ year: Number.NaN })] });
+		expect(() => buildRestorePlan(b)).toThrow(/本業の給与/);
+	});
+
+	it('給与が入ったバックアップは給与も復元の対象にする', () => {
+		expect(collectionsToRestore(backup({ salary: [] }))).toEqual(RESTORE_ORDER);
+		expect(collectionsToRestore(backup({ salary: [salaryYear()] }))).toContain('salary');
+	});
+
+	it('給与が入っていない古いバックアップでは給与に触れない（今の給与明細を消さない）', () => {
+		const b = backup();
+		expect(b.salary).toBeUndefined();
+		expect(buildRestorePlan(b).salary).toEqual([]);
+		expect(collectionsToRestore(b)).not.toContain('salary');
+		expect(collectionsToRestore(b)).toEqual(RESTORE_ORDER.filter((n) => n !== 'salary'));
 	});
 });
 

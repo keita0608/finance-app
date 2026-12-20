@@ -15,7 +15,7 @@ import { deleteDocsInBatches, listDocIds, setDocsInBatches } from './batch';
 import {
 	buildRestorePlan,
 	idsToDelete,
-	RESTORE_ORDER,
+	collectionsToRestore,
 	toAccountDoc,
 	toJournalDoc,
 	type RestoreCollection,
@@ -51,6 +51,7 @@ export function validateExportData(data: unknown): data is ExportData {
 	if (!Array.isArray(d.journals)) return false;
 	if (!Array.isArray(d.accounts)) return false;
 	if (!Array.isArray(d.vendors)) return false;
+	if (d.salary !== undefined && !Array.isArray(d.salary)) return false;
 	for (const journal of d.journals as Record<string, unknown>[]) {
 		if (typeof journal.id !== 'string') return false;
 		if (typeof journal.date !== 'string') return false;
@@ -425,6 +426,8 @@ export interface FullRestoreResult {
 	vendorsRestored: number;
 	fixedAssetsRestored: number;
 	invoicesRestored: number;
+	/** 復元した給与明細の年数。バックアップに給与が入っていなければ null（今の給与明細はそのまま） */
+	salaryYearsRestored: number | null;
 	settingsRestored: boolean;
 	errors: string[];
 }
@@ -437,6 +440,7 @@ export async function importBackupData(data: BackupData): Promise<FullRestoreRes
 		vendorsRestored: 0,
 		fixedAssetsRestored: 0,
 		invoicesRestored: 0,
+		salaryYearsRestored: null,
 		settingsRestored: false,
 		errors: []
 	};
@@ -452,11 +456,12 @@ export async function importBackupData(data: BackupData): Promise<FullRestoreRes
 
 	try {
 		// 2. 既存IDを控えてから、バックアップの内容を書き込む（同じIDは上書き）
+		const targets = collectionsToRestore(data);
 		const existingIds = new Map<RestoreCollection, string[]>();
-		for (const name of RESTORE_ORDER) {
+		for (const name of targets) {
 			existingIds.set(name, await listDocIds(name));
 		}
-		for (const name of RESTORE_ORDER) {
+		for (const name of targets) {
 			await setDocsInBatches(name, plan[name]);
 		}
 		result.accountsRestored = plan.accounts.length;
@@ -464,9 +469,10 @@ export async function importBackupData(data: BackupData): Promise<FullRestoreRes
 		result.journalsRestored = plan.journals.length;
 		result.fixedAssetsRestored = plan.fixed_assets.length;
 		result.invoicesRestored = plan.invoices.length;
+		if (targets.includes('salary')) result.salaryYearsRestored = plan.salary.length;
 
 		// 3. 書き込みが全部成功した後で、バックアップに無い既存データだけを削除
-		for (const name of RESTORE_ORDER) {
+		for (const name of targets) {
 			await deleteDocsInBatches(name, idsToDelete(existingIds.get(name) ?? [], plan[name]));
 		}
 	} catch (error) {
@@ -497,6 +503,8 @@ export function getBackupPreview(data: BackupData): {
 	vendorCount: number;
 	fixedAssetCount: number;
 	invoiceCount: number;
+	/** バックアップに入っている給与明細の年数。給与が入っていない古いバックアップは null */
+	salaryYearCount: number | null;
 	hasSettings: boolean;
 	years: number[];
 } {
@@ -512,6 +520,7 @@ export function getBackupPreview(data: BackupData): {
 		vendorCount: data.vendors.length,
 		fixedAssetCount: data.fixedAssets?.length ?? 0,
 		invoiceCount: data.invoices?.length ?? 0,
+		salaryYearCount: Array.isArray(data.salary) ? data.salary.length : null,
 		hasSettings: !!data.allSettings && Object.keys(data.allSettings).length > 0,
 		years: Array.from(yearSet).sort((a, b) => a - b)
 	};

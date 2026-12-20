@@ -353,6 +353,8 @@ export interface BackupData {
 	vendors: Vendor[]; // 全件
 	fixedAssets: import('./blue-return-types').FixedAsset[]; // 全件
 	invoices: import('./invoice').Invoice[]; // 全年度
+	/** 本業の給与明細（全年）。古いバックアップには無い（無い場合、復元時に給与には触れない） */
+	salary?: import('$lib/utils/salary').SalaryYear[];
 	allSettings: Partial<SettingsValueMap>;
 }
 
