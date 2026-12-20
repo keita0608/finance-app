@@ -2,8 +2,8 @@
  * データベース初期化のテスト
  */
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
-import { db, initializeDatabase, getAllAccounts } from './index';
-import { clearAllTables } from './test-helpers';
+import { initializeDatabase, getAllAccounts } from './index';
+import { clearAllTables, countDocs } from './test-helpers';
 
 describe('データベース初期化', () => {
 	beforeEach(async () => {
@@ -29,10 +29,10 @@ describe('データベース初期化', () => {
 
 	it('2回目以降の初期化では重複登録されない', async () => {
 		await initializeDatabase();
-		const countFirst = await db.accounts.count();
+		const countFirst = await countDocs('accounts');
 
 		await initializeDatabase();
-		const countSecond = await db.accounts.count();
+		const countSecond = await countDocs('accounts');
 
 		expect(countFirst).toBe(countSecond);
 	});
