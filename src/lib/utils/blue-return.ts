@@ -132,11 +132,15 @@ export function generatePage1(
 	// 専従者給与控除前所得
 	const netIncomeBeforeDeduction = operatingProfit - specialDeduction;
 
-	// 青色申告特別控除額（万円→円）
-	const blueDeductionAmount = blueReturnDeduction * 10000;
+	// 青色申告特別控除の限度額（万円→円）
+	const blueDeductionLimit = blueReturnDeduction * 10000;
 
-	// 事業所得
-	const businessIncome = Math.max(0, netIncomeBeforeDeduction - blueDeductionAmount);
+	// 青色申告特別控除額 = 限度額と控除前の所得金額のいずれか少ない方。
+	// 控除前の所得金額が0以下（赤字）のときは0円
+	const blueDeductionAmount = Math.min(blueDeductionLimit, Math.max(0, netIncomeBeforeDeduction));
+
+	// 所得金額。赤字のときはマイナス（△）のまま（給与所得などと損益通算できる）
+	const businessIncome = netIncomeBeforeDeduction - blueDeductionAmount;
 
 	return {
 		salesTotal,
@@ -151,6 +155,7 @@ export function generatePage1(
 		specialDeduction,
 		netIncomeBeforeDeduction,
 		blueReturnDeduction: blueDeductionAmount,
+		blueReturnDeductionLimit: blueDeductionLimit,
 		businessIncome
 	};
 }
@@ -509,16 +514,12 @@ export function validateBlueReturnData(data: BlueReturnData): string[] {
 	}
 
 	// 青色申告特別控除の妥当性
-	const validDeductions = [650000, 550000, 100000];
-	if (!validDeductions.includes(data.page1.blueReturnDeduction)) {
-		errors.push(
-			`青色申告特別控除額（${data.page1.blueReturnDeduction}）が不正です（65万円/55万円/10万円）`
-		);
-	}
-
-	// 所得金額がマイナスになっていないか
-	if (data.page1.businessIncome < 0) {
-		errors.push('事業所得がマイナスになっています（赤字の場合は0円で申告）');
+	const validLimits = [650000, 550000, 100000];
+	const { blueReturnDeduction: applied, blueReturnDeductionLimit: limit } = data.page1;
+	if (!validLimits.includes(limit)) {
+		errors.push(`青色申告特別控除の限度額（${limit}）が不正です（65万円/55万円/10万円）`);
+	} else if (applied < 0 || applied > limit) {
+		errors.push(`青色申告特別控除額（${applied}）が限度額（${limit}）を超えています`);
 	}
 
 	return errors;

@@ -1,6 +1,16 @@
 import type { Invoice, InvoiceStatus } from '$lib/types/invoice';
 import { userCol } from './database';
-import { doc, getDoc, getDocs, setDoc, updateDoc, deleteDoc, query, where, orderBy } from 'firebase/firestore';
+import {
+	doc,
+	getDoc,
+	getDocs,
+	setDoc,
+	updateDoc,
+	deleteDoc,
+	query,
+	where,
+	orderBy
+} from 'firebase/firestore';
 
 export async function getAllInvoices(): Promise<Invoice[]> {
 	const q = query(userCol('invoices'), orderBy('issueDate', 'desc'));
@@ -27,7 +37,11 @@ export async function getInvoicesByYear(year: number): Promise<Invoice[]> {
 }
 
 export async function getInvoicesByVendor(vendorId: string): Promise<Invoice[]> {
-	const q = query(userCol('invoices'), where('vendorId', '==', vendorId), orderBy('issueDate', 'desc'));
+	const q = query(
+		userCol('invoices'),
+		where('vendorId', '==', vendorId),
+		orderBy('issueDate', 'desc')
+	);
 	const snap = await getDocs(q);
 	return snap.docs.map((d) => d.data() as Invoice);
 }

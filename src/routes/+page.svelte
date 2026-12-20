@@ -233,7 +233,7 @@
 		e.preventDefault();
 		const text = quickText.trim();
 		if (!text) return;
-		goto(`${base}/journal?ai=${encodeURIComponent(text)}`);
+		goto(`${base}/journal?input=${encodeURIComponent(text)}`);
 	}
 
 	const signed = (v: number) => `${v < 0 ? '−' : ''}${yen(Math.abs(v))}`;
@@ -255,7 +255,7 @@
 			id="quick"
 			bind:value={quickText}
 			autocomplete="off"
-			placeholder="例：12/3 新幹線 14,920円（日付・内容・金額を1行で。AIアシスタントに渡します）"
+			placeholder="例：12/3 新幹線 14,920円（日付・内容・金額を1行で。ルールで仕訳を作り、当てはまらないときはAIに聞きます）"
 			class="h-11 min-w-0 flex-1 rounded-xl border bg-background px-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
 		/>
 		<Button type="submit" class="h-11 px-5" disabled={!quickText.trim()}>送る</Button>

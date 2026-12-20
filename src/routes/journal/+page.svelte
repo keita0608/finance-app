@@ -61,6 +61,7 @@
 	let starredOnly = $state(false); // ★マーク付きのみ表示
 	let aiPanelOpen = $state(false); // AIチャットパネルの開閉（パネル側で初期化）
 	let aiDraft = $state(''); // ホームの仕訳入力から渡された文
+	let aiAutosend = $state(false); // 渡された文をそのまま送る（?input=）
 
 	// 検索中かどうか
 	const isSearching = $derived(!isEmptyQuery(searchQuery));
@@ -119,12 +120,14 @@
 		lastLoadedYear = fiscalYear.selectedYear;
 		isInitialized = true;
 
-		// ホームからの遷移: ?q= は検索、?ai= はAIアシスタントの入力欄に入れる
+		// ホームからの遷移: ?q= は検索、?input= は仕訳の入力欄に入れてすぐ送る（まずルール、だめならAI）、
+		// ?ai= は入力欄に入れるだけ
 		const params = page.url.searchParams;
 		const q = params.get('q');
-		const ai = params.get('ai');
+		const ai = params.get('input') ?? params.get('ai');
 		if (q) searchQuery = q;
 		if (ai) {
+			aiAutosend = params.has('input');
 			aiDraft = ai;
 			aiPanelOpen = true;
 		}
@@ -491,7 +494,11 @@
 	}
 </script>
 
-<div class="space-y-4 transition-[margin] duration-200 {aiPanelOpen ? 'lg:mr-96' : ''}">
+<div
+	class="space-y-4 transition-[margin] duration-200 {aiPanelOpen
+		? 'lg:mr-[var(--input-panel-width)]'
+		: ''}"
+>
 	<!-- ヘッダー + 検索ボックス（固定） -->
 	<div
 		class="sticky top-14 z-10 -mx-4 space-y-3 border-b bg-background px-4 pt-4 pb-3 group-has-data-[collapsible=icon]/sidebar-wrapper:top-12"
@@ -638,6 +645,8 @@
 	oncreatejournal={handleAiCreateJournal}
 	bind:open={aiPanelOpen}
 	draft={aiDraft}
+	autosend={aiAutosend}
+	vendors={vendors.map((v) => v.name)}
 />
 
 <!-- 削除確認ダイアログ -->

@@ -221,8 +221,9 @@ export interface Page1ProfitLoss {
 	operatingProfit: number; // 差引金額（営業利益）
 	specialDeduction: number; // 専従者給与控除
 	netIncomeBeforeDeduction: number; // 青色申告特別控除前の所得
-	blueReturnDeduction: number; // 青色申告特別控除額
-	businessIncome: number; // 所得金額
+	blueReturnDeduction: number; // 青色申告特別控除額（限度額と控除前の所得金額のいずれか少ない方。赤字なら0）
+	blueReturnDeductionLimit: number; // 青色申告特別控除の限度額（65万円/55万円/10万円）
+	businessIncome: number; // 所得金額（赤字のときはマイナス）
 }
 
 /**
