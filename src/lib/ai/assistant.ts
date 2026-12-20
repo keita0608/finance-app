@@ -64,7 +64,7 @@ ${accountList}
 ## 消費税区分の値（taxCategoryに使う値）
 - sales_10: 課税売上10% / sales_8: 課税売上8%
 - purchase_10: 課税仕入10% / purchase_8: 課税仕入8%（軽減税率: 飲食料品など）
-- exempt: 非課税 / out_of_scope: 不課税 / na: 対象外（事業主勘定等）
+- exempt: 非課税 / tax_free: 免税（国際線の運賃など） / out_of_scope: 不課税 / na: 対象外（事業主勘定等）
 
 ## 摘要の命名ルール（仕訳提案時は必ず従うこと）
 ${namingRules ?? DEFAULT_NAMING_RULES}
@@ -277,6 +277,7 @@ const VALID_TAX_CATEGORIES = new Set([
 	'purchase_10',
 	'purchase_8',
 	'exempt',
+	'tax_free',
 	'out_of_scope',
 	'na'
 ]);

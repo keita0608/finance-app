@@ -142,14 +142,14 @@ export type PurchaseTaxCategory = 'purchase_10' | 'purchase_8';
 export type TaxableTaxCategory = SalesTaxCategory | PurchaseTaxCategory;
 
 /**
- * 非課税・不課税・対象外の消費税区分
+ * 非課税・免税・不課税・対象外の消費税区分
  */
-export type NonTaxableCategory = 'exempt' | 'out_of_scope' | 'na';
+export type NonTaxableCategory = 'exempt' | 'tax_free' | 'out_of_scope' | 'na';
 
 /**
  * 費用科目に適用可能な消費税区分
  *
- * 費用は「課税仕入」「非課税」「不課税」「対象外」のいずれか。
+ * 費用は「課税仕入」「非課税」「免税」「不課税」「対象外」のいずれか。
  * 「課税売上」は費用に設定できない。
  */
 export type ExpenseTaxCategory = PurchaseTaxCategory | NonTaxableCategory;
@@ -157,7 +157,7 @@ export type ExpenseTaxCategory = PurchaseTaxCategory | NonTaxableCategory;
 /**
  * 収益科目に適用可能な消費税区分
  *
- * 収益は「課税売上」「非課税」「不課税」「対象外」のいずれか。
+ * 収益は「課税売上」「非課税」「免税」「不課税」「対象外」のいずれか。
  * 「課税仕入」は収益に設定できない。
  */
 export type RevenueTaxCategory = SalesTaxCategory | NonTaxableCategory;
@@ -199,9 +199,9 @@ export type AllowedTaxCategory<T extends AccountType> = T extends 'expense'
 export function getAllowedTaxCategories(accountType: AccountType): TaxCategory[] {
 	switch (accountType) {
 		case 'expense':
-			return ['purchase_10', 'purchase_8', 'exempt', 'out_of_scope', 'na'];
+			return ['purchase_10', 'purchase_8', 'exempt', 'tax_free', 'out_of_scope', 'na'];
 		case 'revenue':
-			return ['sales_10', 'sales_8', 'exempt', 'out_of_scope', 'na'];
+			return ['sales_10', 'sales_8', 'exempt', 'tax_free', 'out_of_scope', 'na'];
 		case 'asset':
 			return ['purchase_10', 'purchase_8', 'na'];
 		case 'liability':

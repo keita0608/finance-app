@@ -72,7 +72,7 @@ const content = `# e-shiwake - 電子仕訳
 
 ### 税務・申告
 
-- /help/tax-category/llms.txt - 消費税区分（課税/非課税/不課税/対象外の使い分け）
+- /help/tax-category/llms.txt - 消費税区分（課税/非課税/免税/不課税/対象外の使い分け）
 - /help/fixed-assets/llms.txt - 固定資産台帳（減価償却計算）
 - /help/blue-return/llms.txt - 青色申告決算書（事業者情報・控除設定）
 
@@ -132,6 +132,7 @@ const content = `# e-shiwake - 電子仕訳
 | purchase_10 | 課税仕入10% |
 | purchase_8 | 課税仕入8%（軽減税率） |
 | exempt | 非課税 |
+| tax_free | 免税（国際線の運賃・輸出） |
 | out_of_scope | 不課税 |
 | na | 対象外（事業主勘定等） |
 

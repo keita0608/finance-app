@@ -20,8 +20,8 @@
 
 	// 勘定科目タイプ別のデフォルト消費税区分オプション
 	const taxCategoryOptions: Record<AccountType, TaxCategory[]> = {
-		expense: ['purchase_10', 'purchase_8', 'exempt', 'out_of_scope', 'na'],
-		revenue: ['sales_10', 'sales_8', 'exempt', 'out_of_scope', 'na'],
+		expense: ['purchase_10', 'purchase_8', 'exempt', 'tax_free', 'out_of_scope', 'na'],
+		revenue: ['sales_10', 'sales_8', 'exempt', 'tax_free', 'out_of_scope', 'na'],
 		asset: ['na', 'purchase_10', 'purchase_8'],
 		liability: ['na'],
 		equity: ['na']

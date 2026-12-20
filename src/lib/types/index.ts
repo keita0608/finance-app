@@ -72,6 +72,7 @@ export type TaxCategory =
 	| 'purchase_10' // 課税仕入10%
 	| 'purchase_8' // 課税仕入8%（軽減税率）
 	| 'exempt' // 非課税
+	| 'tax_free' // 免税（国際線の運賃・輸出など）
 	| 'out_of_scope' // 不課税
 	| 'na'; // 対象外（事業主勘定等）
 
@@ -84,6 +85,7 @@ export const TaxCategoryLabels: Record<TaxCategory, string> = {
 	purchase_10: '課仕10%',
 	purchase_8: '課仕8%',
 	exempt: '非課税',
+	tax_free: '免税',
 	out_of_scope: '不課税',
 	na: '対象外'
 };
@@ -97,6 +99,7 @@ export const TaxCategoryShortLabels: Record<TaxCategory, string> = {
 	purchase_10: '仕10',
 	purchase_8: '仕8',
 	exempt: '非課',
+	tax_free: '免税',
 	out_of_scope: '不課',
 	na: '−'
 };
@@ -464,9 +467,11 @@ export interface ConsumptionTaxData {
 	totalPurchaseTax: number; // 仕入に係る消費税額
 	// 納付税額
 	netTaxPayable: number; // 納付すべき消費税額（売上税額 - 仕入税額）
-	// 非課税・不課税の参考情報
+	// 非課税・免税・不課税の参考情報
 	exemptSales: number; // 非課税売上
+	taxFreeSales: number; // 免税売上
 	outOfScopeSales: number; // 不課税売上
 	exemptPurchases: number; // 非課税仕入
+	taxFreePurchases: number; // 免税仕入（国際線の運賃など）
 	outOfScopePurchases: number; // 不課税仕入
 }

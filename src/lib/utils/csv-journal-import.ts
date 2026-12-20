@@ -26,6 +26,7 @@ const TAX_LABEL_TO_CODE: Record<string, TaxCategory> = {
 	purchase_10: 'purchase_10',
 	purchase_8: 'purchase_8',
 	exempt: 'exempt',
+	tax_free: 'tax_free',
 	out_of_scope: 'out_of_scope',
 	na: 'na'
 };
@@ -123,7 +124,9 @@ export function parseCsvJournals(csvText: string, accounts: Account[]): CsvParse
 		if (byCode) return byCode;
 		const byName = nameMap.get(v);
 		if (byName) return byName;
-		errors.push(`行${row}: ${side}科目「${v}」が見つかりません（コードまたは科目名で入力してください）`);
+		errors.push(
+			`行${row}: ${side}科目「${v}」が見つかりません（コードまたは科目名で入力してください）`
+		);
 		return null;
 	}
 
@@ -140,7 +143,13 @@ export function parseCsvJournals(csvText: string, accounts: Account[]): CsvParse
 		tax: findCol(headers, ['消費税区分', '税区分'])
 	};
 
-	const required: Array<keyof typeof ci> = ['date', 'debitAcc', 'debitAmt', 'creditAcc', 'creditAmt'];
+	const required: Array<keyof typeof ci> = [
+		'date',
+		'debitAcc',
+		'debitAmt',
+		'creditAcc',
+		'creditAmt'
+	];
 	const colNames: Partial<Record<keyof typeof ci, string>> = {
 		date: '日付',
 		debitAcc: '借方科目',
@@ -198,7 +207,9 @@ export function parseCsvJournals(csvText: string, accounts: Account[]): CsvParse
 			if (acc) {
 				const amount = parseInt(debitAmtStr, 10);
 				if (isNaN(amount) || amount <= 0) {
-					errors.push(`行${row}: 借方金額「${debitAmtStr}」が不正です（正の整数を入力してください）`);
+					errors.push(
+						`行${row}: 借方金額「${debitAmtStr}」が不正です（正の整数を入力してください）`
+					);
 				} else {
 					current.lines.push({
 						type: 'debit',
@@ -215,7 +226,9 @@ export function parseCsvJournals(csvText: string, accounts: Account[]): CsvParse
 			if (acc) {
 				const amount = parseInt(creditAmtStr, 10);
 				if (isNaN(amount) || amount <= 0) {
-					errors.push(`行${row}: 貸方金額「${creditAmtStr}」が不正です（正の整数を入力してください）`);
+					errors.push(
+						`行${row}: 貸方金額「${creditAmtStr}」が不正です（正の整数を入力してください）`
+					);
 				} else {
 					current.lines.push({
 						type: 'credit',
@@ -273,7 +286,16 @@ export function toJournalEntryData(
 
 /** インポート用テンプレート CSV を生成 */
 export function generateTemplateCsv(): string {
-	const headers = ['日付', '摘要', '取引先', '借方科目', '借方金額', '貸方科目', '貸方金額', '消費税区分'];
+	const headers = [
+		'日付',
+		'摘要',
+		'取引先',
+		'借方科目',
+		'借方金額',
+		'貸方科目',
+		'貸方金額',
+		'消費税区分'
+	];
 	const examples = [
 		['2024-04-01', '事務用品購入', '○○文具', '消耗品費', '1100', '普通預金', '1100', '課仕10%'],
 		['2024-04-02', '売上計上', '○○株式会社', '売掛金', '110000', '売上高', '110000', '課売10%'],
