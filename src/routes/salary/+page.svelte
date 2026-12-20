@@ -4,7 +4,7 @@
 	import { Button } from '$lib/components/ui/button/index.js';
 	import * as Dialog from '$lib/components/ui/dialog/index.js';
 	import {
-		StackedBarChart,
+		SignedBarChart,
 		ShareBar,
 		HBarList,
 		ChartLegend,
@@ -234,11 +234,34 @@
 		{ key: 'other', label: 'その他の控除', color: CHART_COLORS.other }
 	];
 
+	// 正負のグラフ：支給を上、控除を下に積み上げ、手取りを折れ線
+	const paySeries = [
+		{ key: 'taxable', label: '支給（課税）', color: CHART_COLORS.main },
+		{ key: 'nonTaxable', label: '非課税の支給', color: CHART_COLORS.mainLight }
+	];
+	const deductionSeries = takeSeries.slice(1);
+	const takeHomeLine = { key: 'takeHome', label: '手取り', color: CHART_COLORS.line };
+	const signedValues = (x: {
+		pay: number;
+		nonTaxable: number;
+		tax: number;
+		social: number;
+		other: number;
+		takeHome: number;
+	}) => ({
+		taxable: Math.max(0, x.pay - x.nonTaxable),
+		nonTaxable: x.nonTaxable,
+		tax: x.tax,
+		social: x.social,
+		other: x.other,
+		takeHome: x.takeHome
+	});
+
 	const monthRows = $derived<ChartRow[]>(
 		sum.columns.map((c, i) => ({
 			label: c.short,
 			fullLabel: c.label,
-			values: { takeHome: Math.max(0, c.takeHome), tax: c.tax, social: c.social, other: c.other },
+			values: signedValues(c),
 			empty: i < 12 && !c.filled,
 			note: c.nonTaxable
 				? `支給総額 ${yen(c.pay)}円（うち非課税 ${yen(c.nonTaxable)}円）`
@@ -260,12 +283,7 @@
 			.map((x) => ({
 				label: String(x.year),
 				fullLabel: `${x.year}年`,
-				values: {
-					takeHome: Math.max(0, x.totals.takeHome),
-					tax: x.totals.tax,
-					social: x.totals.social,
-					other: x.totals.other
-				},
+				values: signedValues(x.totals),
 				note: `支給総額 ${yen(x.totals.pay)}円・給与収入 ${yen(x.totals.income)}円`
 			}));
 	});
@@ -321,14 +339,18 @@
 	<div class="sgrid">
 		<section class="box a1">
 			<div class="box-h">
-				<h2>月ごとの支給総額と、その行き先</h2>
-				<ChartLegend series={takeSeries} />
+				<h2>月ごとの支給と控除、手取り</h2>
+				<ChartLegend series={[...paySeries, ...deductionSeries]} line={takeHomeLine} />
 			</div>
-			<StackedBarChart
+			<SignedBarChart
 				class="chart"
-				series={takeSeries}
+				positive={paySeries}
+				negative={deductionSeries}
+				line={takeHomeLine}
+				positiveLabel="支給総額"
+				negativeLabel="控除総額"
 				rows={monthRows}
-				label="{year}年の月ごとの支給総額の内訳（手取り・税金・社会保険・その他の控除）"
+				label="{year}年の月ごとの支給（上）と控除（下）、手取り（折れ線）"
 				showTable
 			/>
 		</section>
@@ -354,14 +376,18 @@
 		<section class="box a3">
 			<div class="box-h">
 				<h2>年ごとの推移</h2>
-				<ChartLegend series={takeSeries} />
+				<ChartLegend series={[...paySeries, ...deductionSeries]} line={takeHomeLine} />
 			</div>
-			<StackedBarChart
+			<SignedBarChart
 				class="chart"
-				series={takeSeries}
+				positive={paySeries}
+				negative={deductionSeries}
+				line={takeHomeLine}
+				positiveLabel="支給総額"
+				negativeLabel="控除総額"
 				rows={yearRows}
 				highlight={yearHighlight}
-				label="年ごとの支給総額の内訳"
+				label="年ごとの支給（上）と控除（下）、手取り（折れ線）"
 				showTable
 			/>
 			{#if yearRows.length <= 1}

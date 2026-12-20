@@ -14,7 +14,11 @@ export const CHART_COLORS = {
 	/** その他の控除・経費の科目別 */
 	other: '#9a7a1e',
 	/** 証憑のない経費 */
-	warn: '#b4637a'
+	warn: '#b4637a',
+	/** 非課税の支給など、主となる系列の薄い色 */
+	mainLight: '#8fb5cf',
+	/** 折れ線（手取りなど） */
+	line: '#2f6b45'
 } as const;
 
 export interface ChartSeries {
