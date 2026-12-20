@@ -197,10 +197,10 @@ describe('Settings Repository', () => {
 	});
 
 	describe('getStorageMode', () => {
-		it('デフォルト値として indexeddb を返す', async () => {
+		it('デフォルト値として firebase を返す（証憑は Firebase Storage に保存）', async () => {
 			// 設定されていない状態
 			const mode = await getStorageMode();
-			expect(mode).toBe('indexeddb');
+			expect(mode).toBe('firebase');
 		});
 
 		it('保存された値を返す', async () => {
@@ -210,7 +210,7 @@ describe('Settings Repository', () => {
 			expect(mode).toBe('filesystem');
 		});
 
-		it('不正な値の場合はデフォルト値 indexeddb を返す', async () => {
+		it('不正な値の場合はデフォルト値 firebase を返す', async () => {
 			// 直接 database に不正な値を設定（テスト用）
 			await testDb.settings.put({
 				key: 'storageMode',
@@ -219,13 +219,13 @@ describe('Settings Repository', () => {
 			});
 
 			const mode = await getStorageMode();
-			expect(mode).toBe('indexeddb');
+			expect(mode).toBe('firebase');
 		});
 
 		it('filesystem に切り替えられる', async () => {
-			// 最初は indexeddb
+			// 最初は firebase
 			let mode = await getStorageMode();
-			expect(mode).toBe('indexeddb');
+			expect(mode).toBe('firebase');
 
 			// filesystem に切り替え
 			await setStorageMode('filesystem');

@@ -124,8 +124,18 @@ export async function seedTestData2024(): Promise<number> {
 		await addJournal({
 			date: data.date,
 			lines: [
-				{ id: crypto.randomUUID(), type: 'debit', accountCode: data.debitCode, amount: data.amount },
-				{ id: crypto.randomUUID(), type: 'credit', accountCode: data.creditCode, amount: data.amount }
+				{
+					id: crypto.randomUUID(),
+					type: 'debit',
+					accountCode: data.debitCode,
+					amount: data.amount
+				},
+				{
+					id: crypto.randomUUID(),
+					type: 'credit',
+					accountCode: data.creditCode,
+					amount: data.amount
+				}
 			],
 			vendor: data.vendor,
 			description: data.description,
