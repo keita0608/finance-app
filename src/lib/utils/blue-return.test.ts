@@ -126,7 +126,7 @@ describe('blue-return', () => {
 			expect(result.expensesTotal).toBe(720000);
 		});
 
-		it('所得金額が0未満にならない', () => {
+		it('赤字のときは控除額0円、所得金額はマイナスのまま（損益通算できる）', () => {
 			const lowIncomePL: ProfitLossData = {
 				...mockProfitLoss,
 				salesRevenue: [{ accountCode: '4001', accountName: '売上高', amount: 500000 }],
@@ -139,6 +139,30 @@ describe('blue-return', () => {
 
 			const result = generatePage1(lowIncomePL, { blueReturnDeduction: 65 });
 
+			expect(result.netIncomeBeforeDeduction).toBeLessThan(0);
+			expect(result.blueReturnDeduction).toBe(0);
+			expect(result.blueReturnDeductionLimit).toBe(650000);
+			expect(result.businessIncome).toBe(result.netIncomeBeforeDeduction);
+		});
+
+		it('控除前の所得金額が65万円未満なら、控除額はその金額まで（所得金額は0円）', () => {
+			const smallPL: ProfitLossData = {
+				...mockProfitLoss,
+				salesRevenue: [{ accountCode: '4001', accountName: '売上高', amount: 300000 }],
+				otherRevenue: [],
+				costOfSales: [],
+				operatingExpenses: [],
+				totalRevenue: 300000,
+				totalExpenses: 0,
+				grossProfit: 300000,
+				operatingIncome: 300000,
+				netIncome: 300000
+			};
+
+			const result = generatePage1(smallPL, { blueReturnDeduction: 65 });
+
+			expect(result.netIncomeBeforeDeduction).toBe(300000);
+			expect(result.blueReturnDeduction).toBe(300000);
 			expect(result.businessIncome).toBe(0);
 		});
 	});
