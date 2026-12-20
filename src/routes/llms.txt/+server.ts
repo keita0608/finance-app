@@ -61,7 +61,7 @@ const content = `# e-shiwake - 電子仕訳
 
 - /help/getting-started/llms.txt - はじめに（初期設定・基本的な使い方）
 - /help/home/llms.txt - ホーム（ダッシュボード）と本業の給与（給与明細の入力・グラフ・所得の概算）
-- /help/journal/llms.txt - 仕訳入力（複合仕訳・家事按分・検索・コピー）
+- /help/journal/llms.txt - 仕訳入力（ルール入力・AIアシスタント・複合仕訳・家事按分・検索・コピー）
 - /help/evidence/llms.txt - 証憑管理（PDF添付・自動リネーム・電帳法対応）
 - /help/accounts/llms.txt - 勘定科目管理（科目追加・デフォルト消費税区分・按分設定）
 
